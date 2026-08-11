@@ -38,6 +38,17 @@ void main() {
     final tabController = DefaultTabController.of(
       tester.element(find.byType(TabBar)),
     );
+    tabController.animateTo(1);
+    await tester.pumpAndSettle();
+    expect(find.text('Buscar alimento'), findsOneWidget);
+    expect(find.text('Todos os grupos'), findsOneWidget);
+    expect(find.text('Pagina 1 de 5'), findsOneWidget);
+    await tester.ensureVisible(find.byTooltip('Proxima pagina'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Proxima pagina'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pagina 2 de 5'), findsOneWidget);
+
     tabController.animateTo(2);
     await tester.pumpAndSettle();
     expect(find.text('Nenhum alimento adicionado'), findsOneWidget);

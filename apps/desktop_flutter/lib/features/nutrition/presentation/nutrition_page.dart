@@ -37,6 +37,7 @@ class _NutritionPageState extends State<NutritionPage> {
   final _catalogLoader = const NutritionCatalogLoader();
   final List<EditableFood> _editableFoods = [];
   final Set<String> _formulationFoodKeys = {};
+  Widget? _foodsTabWidget;
 
   final _initialWeightController = TextEditingController(text: '400');
   final _finalWeightController = TextEditingController(text: '550');
@@ -122,6 +123,10 @@ class _NutritionPageState extends State<NutritionPage> {
         _controller('${food.key}Mixer2DailyKg', food.mixer2DailyKg);
         _controller('${food.key}Mixer3DailyKg', food.mixer3DailyKg);
       }
+      _foodsTabWidget = _FoodsTab(
+        foods: List.unmodifiable(_editableFoods),
+        controllerFor: (key) => _controller(key),
+      );
       _catalogLoading = false;
       _calculate();
     } on Object catch (error) {
