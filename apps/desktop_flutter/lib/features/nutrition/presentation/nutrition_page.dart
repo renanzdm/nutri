@@ -1,0 +1,600 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+import '../../../core/formatters/br_decimal_formatter.dart';
+import '../../../shared/theme/app_theme.dart';
+import '../data/nutrition_catalog_loader.dart';
+import '../data/nutrition_local_store.dart';
+import '../domain/editable_food.dart';
+import '../domain/nutrition_calculator.dart';
+import '../domain/nutrition_inputs.dart';
+import '../domain/nutrition_snapshot.dart';
+
+part 'tabs/entrada_tab.dart';
+part 'tabs/foods_tab.dart';
+part 'tabs/formulation_tab.dart';
+part 'tabs/mixer_tab.dart';
+part 'tabs/rentability_tab.dart';
+part 'widgets/nutrition_shared_widgets.dart';
+
+class NutritionPage extends StatefulWidget {
+  const NutritionPage({super.key});
+
+  @override
+  State<NutritionPage> createState() => _NutritionPageState();
+}
+
+class _NutritionPageState extends State<NutritionPage> {
+  static const _calculator = NutritionCalculator();
+  static const _formatter = BrDecimalFormatter();
+  final _store = NutritionLocalStore.defaultStore();
+  final _catalogLoader = const NutritionCatalogLoader();
+  final List<EditableFood> _editableFoods = [];
+
+  final _initialWeightController = TextEditingController(text: '400');
+  final _finalWeightController = TextEditingController(text: '550');
+  final _dailyGainController = TextEditingController(text: '1,3');
+  final _consumptionAdjustmentController = TextEditingController(text: '5');
+  final _carcassYieldController = TextEditingController(text: '53');
+  final _leanPriceController = TextEditingController(text: '360');
+  final _fatPriceController = TextEditingController(text: '340');
+  final _operationalCostController = TextEditingController(text: '2,5');
+
+  final Map<String, TextEditingController> _parameterControllers = {};
+  Timer? _calculationDebounce;
+
+  NutritionBreed _breed = NutritionBreed.zebuino;
+  NutritionCategory _category = NutritionCategory.maleNotCastrated;
+  NutritionProductionSystem _productionSystem =
+      NutritionProductionSystem.pasture;
+  NutritionCalculationResult? _result;
+  String? _feedbackMessage;
+  bool _feedbackIsError = false;
+  bool _headerCollapsed = false;
+  bool _catalogLoading = true;
+  String? _catalogError;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final controller in [
+      _initialWeightController,
+      _finalWeightController,
+      _dailyGainController,
+      _consumptionAdjustmentController,
+      _carcassYieldController,
+      _leanPriceController,
+      _fatPriceController,
+      _operationalCostController,
+    ]) {
+      controller.addListener(_scheduleCalculation);
+    }
+    _controller('mixer1CapacityKg', '800');
+    _controller('mixer2CapacityKg', '1000');
+    _controller('mixer3CapacityKg', '1000');
+    _loadCatalog();
+  }
+
+  Future<void> _loadCatalog() async {
+    try {
+      final foods = await _catalogLoader.load();
+      if (!mounted) {
+        return;
+      }
+      _editableFoods.addAll(foods);
+      for (final food in _editableFoods) {
+        _controller('${food.key}Price', food.price);
+        _controller('${food.key}DryMatter', food.dryMatterPct);
+        _controller('${food.key}DietDryMatter', food.dietPct);
+        _controller('${food.key}Tdn', food.tdnPct);
+        _controller('${food.key}Protein', food.proteinPct);
+        _controller('${food.key}RumenProtein', food.rumenProteinPct);
+        _controller('${food.key}Fiber', food.fiberPct);
+        _controller('${food.key}EffectiveFiber', food.effectiveFiberPct);
+        _controller('${food.key}EtherExtract', food.etherExtractPct);
+        _controller('${food.key}Calcium', food.calciumGKg);
+        _controller('${food.key}Phosphorus', food.phosphorusGKg);
+        _controller('${food.key}Potassium', food.potassiumGKg);
+        _controller('${food.key}Sulfur', food.sulfurGKg);
+        _controller('${food.key}Sodium', food.sodiumGKg);
+        _controller('${food.key}Magnesium', food.magnesiumGKg);
+        _controller('${food.key}Cobalt', food.cobaltMgKg);
+        _controller('${food.key}Copper', food.copperMgKg);
+        _controller('${food.key}Iodine', food.iodineMgKg);
+        _controller('${food.key}Manganese', food.manganeseMgKg);
+        _controller('${food.key}Selenium', food.seleniumMgKg);
+        _controller('${food.key}Zinc', food.zincMgKg);
+        _controller('${food.key}Chromium', food.chromiumMgKg);
+        _controller('${food.key}Monensin', food.monensinMgKg);
+        _controller('${food.key}Virginiamycin', food.virginiamycinMgKg);
+        _controller('${food.key}Salinomycin', food.salinomycinMgKg);
+        _controller('${food.key}Starch', food.starchPct);
+        _controller('${food.key}VitaminA', food.vitaminAUiKg);
+        _controller('${food.key}Mixer1DailyKg', food.mixer1DailyKg);
+        _controller('${food.key}Mixer2DailyKg', food.mixer2DailyKg);
+        _controller('${food.key}Mixer3DailyKg', food.mixer3DailyKg);
+      }
+      _catalogLoading = false;
+      _calculate();
+    } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _catalogLoading = false;
+        _catalogError = error.toString();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _calculationDebounce?.cancel();
+    _initialWeightController.dispose();
+    _finalWeightController.dispose();
+    _dailyGainController.dispose();
+    _consumptionAdjustmentController.dispose();
+    _carcassYieldController.dispose();
+    _leanPriceController.dispose();
+    _fatPriceController.dispose();
+    _operationalCostController.dispose();
+    for (final controller in _parameterControllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_catalogLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_catalogError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            'Nao foi possivel carregar o catalogo nutricional.\n$_catalogError',
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+    }
+
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [AppTheme.background, AppTheme.backgroundAlt],
+          stops: [0.0, 0.72],
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: DefaultTabController(
+          length: 5,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 0),
+                child: _NutritionHeader(
+                  breedLabel: _breedLabel(_breed),
+                  categoryLabel: _categoryLabel(_category),
+                  systemLabel: _systemLabel(_productionSystem),
+                  result: _result,
+                  feedbackMessage: _feedbackMessage,
+                  feedbackIsError: _feedbackIsError,
+                  collapsed: _headerCollapsed,
+                  onReset: _resetDefaults,
+                  onLoad: _loadProfile,
+                  onSave: _saveProfile,
+                  onToggleCollapsed: () {
+                    setState(() => _headerCollapsed = !_headerCollapsed);
+                  },
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppTheme.card.withOpacity(0.74),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: AppTheme.line),
+                  ),
+                  child: const Padding(
+                    padding: EdgeInsets.all(8),
+                    child: TabBar(
+                      isScrollable: true,
+                      tabAlignment: TabAlignment.start,
+                      indicator: BoxDecoration(
+                        color: AppTheme.accentSoft,
+                        borderRadius: BorderRadius.all(Radius.circular(16)),
+                      ),
+                      indicatorPadding: EdgeInsets.zero,
+                      dividerColor: Colors.transparent,
+                      labelPadding:
+                          EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+                      tabs: [
+                        Tab(
+                            child: _TabStep(
+                                index: '01',
+                                icon: Icons.cottage_outlined,
+                                label: 'Entrada')),
+                        Tab(
+                            child: _TabStep(
+                                index: '02',
+                                icon: Icons.grass_outlined,
+                                label: 'Alimentos')),
+                        Tab(
+                            child: _TabStep(
+                                index: '03',
+                                icon: Icons.pie_chart_outline,
+                                label: 'Formulacao')),
+                        Tab(
+                            child: _TabStep(
+                                index: '04',
+                                icon: Icons.precision_manufacturing_outlined,
+                                label: 'Misturador')),
+                        Tab(
+                            child: _TabStep(
+                                index: '05',
+                                icon: Icons.trending_up_outlined,
+                                label: 'Rentabilidade')),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: TabBarView(
+                  children: [
+                    _TabBody(child: _buildEntradaTab()),
+                    _TabBody(child: _buildFoodsTab()),
+                    _TabBody(child: _buildFormulationTab()),
+                    _TabBody(child: _buildMixerTab()),
+                    _TabBody(child: _buildRentabilityTab()),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  TextEditingController _controller(String key, [String? initialValue]) {
+    return _parameterControllers.putIfAbsent(
+      key,
+      () => TextEditingController(text: initialValue ?? '')
+        ..addListener(_scheduleCalculation),
+    );
+  }
+
+  void _scheduleCalculation() {
+    if (_catalogLoading || _catalogError != null) {
+      return;
+    }
+
+    _calculationDebounce?.cancel();
+    _calculationDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (mounted) {
+        _calculate(showValidationError: false);
+      }
+    });
+  }
+
+  void _changeBreed(NutritionBreed value) {
+    setState(() => _breed = value);
+    _scheduleCalculation();
+  }
+
+  void _changeCategory(NutritionCategory value) {
+    setState(() => _category = value);
+    _scheduleCalculation();
+  }
+
+  void _changeProductionSystem(NutritionProductionSystem value) {
+    setState(() => _productionSystem = value);
+    _scheduleCalculation();
+  }
+
+  void _calculate({bool showValidationError = true}) {
+    _calculationDebounce?.cancel();
+    final input = _buildInputs(showValidationError: showValidationError);
+
+    if (input == null) {
+      return;
+    }
+
+    setState(() {
+      _result = _calculator.calculate(input);
+      _feedbackMessage = null;
+      _feedbackIsError = false;
+    });
+  }
+
+  Future<void> _saveProfile() async {
+    final input = _buildInputs();
+
+    if (input == null) {
+      return;
+    }
+
+    await _store.saveProfile({
+      'entrada': _buildEntradaProfile(),
+      'parameters': _buildParameters(),
+    });
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _feedbackMessage = 'Configuracao salva neste computador.';
+      _feedbackIsError = false;
+    });
+  }
+
+  Future<void> _loadProfile() async {
+    final profile = await _store.loadProfile();
+    final entrada = profile['entrada'];
+    final parameters = profile['parameters'];
+
+    if (entrada is Map<String, dynamic>) {
+      _applyEntradaProfile(entrada);
+    }
+
+    if (parameters is Map<String, dynamic>) {
+      _applyParameters(parameters);
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    _calculate();
+    setState(() {
+      _feedbackMessage = profile.isEmpty
+          ? 'Nenhuma configuracao local encontrada.'
+          : 'Configuracao local carregada.';
+      _feedbackIsError = profile.isEmpty;
+    });
+  }
+
+  void _resetDefaults() {
+    _breed = NutritionBreed.zebuino;
+    _category = NutritionCategory.maleNotCastrated;
+    _productionSystem = NutritionProductionSystem.pasture;
+    _initialWeightController.text = '400';
+    _finalWeightController.text = '550';
+    _dailyGainController.text = '1,3';
+    _consumptionAdjustmentController.text = '5';
+    _carcassYieldController.text = '53';
+    _leanPriceController.text = '360';
+    _fatPriceController.text = '340';
+    _operationalCostController.text = '2,5';
+    _controller('mixer1CapacityKg').text = '800';
+    _controller('mixer2CapacityKg').text = '1000';
+    _controller('mixer3CapacityKg').text = '1000';
+    for (final food in _editableFoods) {
+      _controller('${food.key}Price').text = food.price;
+      _controller('${food.key}DryMatter').text = food.dryMatterPct;
+      _controller('${food.key}DietDryMatter').text = food.dietPct;
+      _controller('${food.key}Tdn').text = food.tdnPct;
+      _controller('${food.key}Protein').text = food.proteinPct;
+      _controller('${food.key}RumenProtein').text = food.rumenProteinPct;
+      _controller('${food.key}Fiber').text = food.fiberPct;
+      _controller('${food.key}EffectiveFiber').text = food.effectiveFiberPct;
+      _controller('${food.key}EtherExtract').text = food.etherExtractPct;
+      _controller('${food.key}Calcium').text = food.calciumGKg;
+      _controller('${food.key}Phosphorus').text = food.phosphorusGKg;
+      _controller('${food.key}Potassium').text = food.potassiumGKg;
+      _controller('${food.key}Sulfur').text = food.sulfurGKg;
+      _controller('${food.key}Sodium').text = food.sodiumGKg;
+      _controller('${food.key}Magnesium').text = food.magnesiumGKg;
+      _controller('${food.key}Cobalt').text = food.cobaltMgKg;
+      _controller('${food.key}Copper').text = food.copperMgKg;
+      _controller('${food.key}Iodine').text = food.iodineMgKg;
+      _controller('${food.key}Manganese').text = food.manganeseMgKg;
+      _controller('${food.key}Selenium').text = food.seleniumMgKg;
+      _controller('${food.key}Zinc').text = food.zincMgKg;
+      _controller('${food.key}Chromium').text = food.chromiumMgKg;
+      _controller('${food.key}Monensin').text = food.monensinMgKg;
+      _controller('${food.key}Virginiamycin').text = food.virginiamycinMgKg;
+      _controller('${food.key}Salinomycin').text = food.salinomycinMgKg;
+      _controller('${food.key}Starch').text = food.starchPct;
+      _controller('${food.key}VitaminA').text = food.vitaminAUiKg;
+      _controller('${food.key}Mixer1DailyKg').text = food.mixer1DailyKg;
+      _controller('${food.key}Mixer2DailyKg').text = food.mixer2DailyKg;
+      _controller('${food.key}Mixer3DailyKg').text = food.mixer3DailyKg;
+    }
+    _calculate();
+    setState(() {
+      _feedbackMessage = 'Padroes restaurados.';
+      _feedbackIsError = false;
+    });
+  }
+
+  NutritionInputs? _buildInputs({bool showValidationError = true}) {
+    final initialWeightKg = _requiredDecimal(_initialWeightController.text);
+    final finalWeightKg = _requiredDecimal(_finalWeightController.text);
+    final dailyGainKg = _requiredDecimal(_dailyGainController.text);
+    final consumptionAdjustmentPct =
+        _optionalPercent(_consumptionAdjustmentController.text) ?? 0;
+    final carcassYieldPct = _requiredDecimal(_carcassYieldController.text);
+    final boiMagroPrice = _requiredDecimal(_leanPriceController.text);
+    final boiGordoPrice = _requiredDecimal(_fatPriceController.text);
+    final operationalCostPerDay =
+        _requiredDecimal(_operationalCostController.text);
+
+    if ([
+      initialWeightKg,
+      finalWeightKg,
+      dailyGainKg,
+      carcassYieldPct,
+      boiMagroPrice,
+      boiGordoPrice,
+      operationalCostPerDay,
+    ].contains(null)) {
+      if (showValidationError) {
+        setState(() {
+          _feedbackMessage = 'Confira os campos numericos.';
+          _feedbackIsError = true;
+        });
+      }
+      return null;
+    }
+
+    return NutritionInputs(
+      breed: _breed,
+      category: _category,
+      productionSystem: _productionSystem,
+      initialWeightKg: initialWeightKg!,
+      finalWeightKg: finalWeightKg!,
+      dailyGainKg: dailyGainKg!,
+      consumptionAdjustmentPct: consumptionAdjustmentPct,
+      carcassYieldPct: carcassYieldPct!,
+      boiMagroPrice: boiMagroPrice!,
+      boiGordoPrice: boiGordoPrice!,
+      operationalCostPerDay: operationalCostPerDay!,
+      parameters: _buildParameters(),
+    );
+  }
+
+  Map<String, Object?> _buildParameters() {
+    final parameters = <String, Object?>{
+      'mixer1CapacityKg':
+          _optionalDecimal(_controller('mixer1CapacityKg').text) ?? 0,
+      'mixer2CapacityKg':
+          _optionalDecimal(_controller('mixer2CapacityKg').text) ?? 0,
+      'mixer3CapacityKg':
+          _optionalDecimal(_controller('mixer3CapacityKg').text) ?? 0,
+    };
+
+    for (final food in _editableFoods) {
+      parameters['${food.key}Price'] =
+          _optionalDecimal(_controller('${food.key}Price').text) ?? 0;
+      parameters['${food.key}DryMatter'] =
+          _optionalPercent(_controller('${food.key}DryMatter').text) ?? 0;
+      parameters['${food.key}DietDryMatter'] =
+          _optionalPercent(_controller('${food.key}DietDryMatter').text) ?? 0;
+      for (final suffix in percentCompositionSuffixes) {
+        parameters['${food.key}$suffix'] =
+            _optionalPercent(_controller('${food.key}$suffix').text) ?? 0;
+      }
+      for (final suffix in directCompositionSuffixes) {
+        parameters['${food.key}$suffix'] =
+            _optionalDecimal(_controller('${food.key}$suffix').text) ?? 0;
+      }
+      for (var stage = 1; stage <= 3; stage += 1) {
+        parameters['${food.key}Mixer${stage}DailyKg'] = _optionalDecimal(
+                _controller('${food.key}Mixer${stage}DailyKg').text) ??
+            0;
+      }
+    }
+
+    return parameters;
+  }
+
+  Map<String, String> get _foodNames => {
+        for (final food in _editableFoods) food.key: food.name,
+      };
+
+  Map<String, Object?> _buildEntradaProfile() {
+    return {
+      'breed': _breed.name,
+      'category': _category.name,
+      'productionSystem': _productionSystem.name,
+      'initialWeightKg': _initialWeightController.text,
+      'finalWeightKg': _finalWeightController.text,
+      'dailyGainKg': _dailyGainController.text,
+      'consumptionAdjustmentPct': _consumptionAdjustmentController.text,
+      'carcassYieldPct': _carcassYieldController.text,
+      'boiMagroPrice': _leanPriceController.text,
+      'boiGordoPrice': _fatPriceController.text,
+      'operationalCostPerDay': _operationalCostController.text,
+    };
+  }
+
+  void _applyEntradaProfile(Map<String, dynamic> entrada) {
+    _breed = _enumByName(NutritionBreed.values, entrada['breed']) ?? _breed;
+    _category =
+        _enumByName(NutritionCategory.values, entrada['category']) ?? _category;
+    _productionSystem = _enumByName(
+          NutritionProductionSystem.values,
+          entrada['productionSystem'],
+        ) ??
+        _productionSystem;
+    _setText(_initialWeightController, entrada['initialWeightKg']);
+    _setText(_finalWeightController, entrada['finalWeightKg']);
+    _setText(_dailyGainController, entrada['dailyGainKg']);
+    _setText(
+      _consumptionAdjustmentController,
+      entrada['consumptionAdjustmentPct'],
+    );
+    _setText(_carcassYieldController, entrada['carcassYieldPct']);
+    _setText(_leanPriceController, entrada['boiMagroPrice']);
+    _setText(_fatPriceController, entrada['boiGordoPrice']);
+    _setText(_operationalCostController, entrada['operationalCostPerDay']);
+  }
+
+  void _applyParameters(Map<String, dynamic> parameters) {
+    for (final entry in parameters.entries) {
+      _controller(entry.key).text = _profileText(entry.value);
+    }
+  }
+
+  T? _enumByName<T extends Enum>(List<T> values, Object? name) {
+    for (final value in values) {
+      if (value.name == name) {
+        return value;
+      }
+    }
+
+    return null;
+  }
+
+  void _setText(TextEditingController controller, Object? value) {
+    if (value != null) {
+      controller.text = _profileText(value);
+    }
+  }
+
+  String _profileText(Object? value) {
+    if (value == null) {
+      return '';
+    }
+
+    return value.toString().replaceAll('.', ',');
+  }
+
+  double? _requiredDecimal(String value) {
+    final parsed = _formatter.parseDecimal(value);
+
+    return parsed != null && parsed >= 0 ? parsed : null;
+  }
+
+  double? _optionalDecimal(String value) {
+    if (value.trim().isEmpty) {
+      return null;
+    }
+
+    return _formatter.parseDecimal(value);
+  }
+
+  double? _optionalPercent(String value) {
+    if (value.trim().isEmpty) {
+      return null;
+    }
+
+    return _formatter.parsePercent(value);
+  }
+
+  static double? _number(Object? value) {
+    return value is num ? value.toDouble() : null;
+  }
+}
