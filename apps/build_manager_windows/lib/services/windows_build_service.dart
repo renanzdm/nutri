@@ -129,30 +129,20 @@ class WindowsBuildService {
     );
     await _run(
       'git',
-      ['fetch', 'origin', request.branch.trim()],
+      ['fetch', '--prune', 'origin', request.branch.trim()],
       workingDirectory: repositoryDirectory,
     );
-    final checkout = await _run(
-      'git',
-      ['checkout', request.branch.trim()],
-      workingDirectory: repositoryDirectory,
-      throwOnError: false,
-    );
-    if (checkout != 0) {
-      await _run(
-        'git',
-        [
-          'checkout',
-          '-b',
-          request.branch.trim(),
-          'origin/${request.branch.trim()}'
-        ],
-        workingDirectory: repositoryDirectory,
-      );
-    }
+    _log(
+        'Sincronizando a copia de build com origin/${request.branch.trim()}...');
     await _run(
       'git',
-      ['pull', '--ff-only', 'origin', request.branch.trim()],
+      [
+        'checkout',
+        '--force',
+        '-B',
+        request.branch.trim(),
+        'origin/${request.branch.trim()}',
+      ],
       workingDirectory: repositoryDirectory,
     );
   }
@@ -321,7 +311,14 @@ class WindowsBuildService {
     if (executables.isEmpty) {
       throw StateError('Executavel principal nao encontrado na pasta Release.');
     }
-    final executableName = executables.first.uri.pathSegments.last;
+    var executable = executables.first;
+    for (final candidate in executables) {
+      if (candidate.uri.pathSegments.last.toLowerCase() == 'nutribovinos.exe') {
+        executable = candidate;
+        break;
+      }
+    }
+    final executableName = executable.uri.pathSegments.last;
     final scriptPath =
         '$baseDirectory${Platform.pathSeparator}installer-$outputBaseName.iss';
     final script = '''

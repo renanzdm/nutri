@@ -27,13 +27,13 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
   final _customerIdController = TextEditingController();
   final _customerNameController = TextEditingController();
   final _fingerprintController = TextEditingController();
-  final _expiresAtController = TextEditingController();
   final _logController = ScrollController();
   final List<String> _logs = [];
   late final SigningKeyStore _keyStore;
   SigningKeys? _keys;
   bool _busy = false;
   String? _lastArtifact;
+  DateTime? _expiresAt;
 
   @override
   void initState() {
@@ -51,7 +51,6 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
     _customerIdController.dispose();
     _customerNameController.dispose();
     _fingerprintController.dispose();
-    _expiresAtController.dispose();
     _logController.dispose();
     super.dispose();
   }
@@ -116,13 +115,16 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
           'O fingerprint deve conter 64 caracteres hexadecimais.',
         );
       }
-      final expiresText = _expiresAtController.text.trim();
-      final expiresAt = expiresText.isEmpty
+      final expiresAt = _expiresAt == null
           ? null
-          : DateTime.tryParse('${expiresText}T23:59:59');
-      if (expiresText.isNotEmpty && expiresAt == null) {
-        throw const FormatException('Use a validade no formato AAAA-MM-DD.');
-      }
+          : DateTime(
+              _expiresAt!.year,
+              _expiresAt!.month,
+              _expiresAt!.day,
+              23,
+              59,
+              59,
+            );
 
       final token = await const LicenseIssuer().issue(
         request: LicenseIssueRequest(
@@ -165,6 +167,28 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _selectExpirationDate() async {
+    if (_busy) return;
+    final today = DateUtils.dateOnly(DateTime.now());
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: _expiresAt ?? today.add(const Duration(days: 365)),
+      firstDate: today,
+      lastDate: DateTime(today.year + 20, 12, 31),
+      helpText: 'Selecione a validade da licenca',
+      cancelText: 'Cancelar',
+      confirmText: 'Confirmar',
+    );
+    if (selected != null && mounted) {
+      setState(() => _expiresAt = selected);
+    }
+  }
+
+  String _formatDate(DateTime value) {
+    String two(int number) => number.toString().padLeft(2, '0');
+    return '${two(value.day)}/${two(value.month)}/${value.year}';
   }
 
   void _appendLog(String message) {
@@ -331,11 +355,33 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
           ),
         ),
         const SizedBox(height: 12),
-        TextField(
-          controller: _expiresAtController,
-          decoration: const InputDecoration(
-            labelText: 'Validade opcional',
-            hintText: 'AAAA-MM-DD',
+        InkWell(
+          onTap: _busy ? null : _selectExpirationDate,
+          borderRadius: BorderRadius.circular(4),
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: 'Validade opcional',
+              suffixIcon: _expiresAt == null
+                  ? const Icon(
+                      Icons.calendar_month_outlined,
+                      semanticLabel: 'Selecionar validade',
+                    )
+                  : IconButton(
+                      onPressed: _busy
+                          ? null
+                          : () => setState(() => _expiresAt = null),
+                      tooltip: 'Remover validade',
+                      icon: const Icon(Icons.close),
+                    ),
+            ),
+            child: Text(
+              _expiresAt == null ? 'Sem vencimento' : _formatDate(_expiresAt!),
+              style: TextStyle(
+                color: _expiresAt == null
+                    ? Theme.of(context).colorScheme.onSurfaceVariant
+                    : null,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 20),

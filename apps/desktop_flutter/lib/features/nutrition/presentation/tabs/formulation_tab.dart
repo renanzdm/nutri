@@ -20,10 +20,28 @@ extension _FormulationTabBuilder on _NutritionPageState {
         children: [
           Align(
             alignment: Alignment.centerRight,
-            child: FilledButton.icon(
-              onPressed: _showAddFoodsDialog,
-              icon: const Icon(Icons.add),
-              label: const Text('Adicionar alimentos'),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _showSavedFormulations,
+                  icon: const Icon(Icons.folder_open_outlined),
+                  label: const Text('Formulacoes salvas'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _formulationFoodKeys.isEmpty
+                      ? null
+                      : _saveCurrentFormulation,
+                  icon: const Icon(Icons.save_outlined),
+                  label: const Text('Salvar formulacao'),
+                ),
+                FilledButton.icon(
+                  onPressed: _showAddFoodsDialog,
+                  icon: const Icon(Icons.add),
+                  label: const Text('Adicionar alimentos'),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 14),

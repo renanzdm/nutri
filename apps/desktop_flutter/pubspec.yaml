@@ -39,6 +39,8 @@ dependencies:
   cryptography: ^2.9.0
   pdf: ^3.11.3
   file_selector: ^1.0.3
+  sqflite_common_ffi: 2.3.4
+  sqlite3_flutter_libs: 0.5.42
 
 dev_dependencies:
   flutter_test:

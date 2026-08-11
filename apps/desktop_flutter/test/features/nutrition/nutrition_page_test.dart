@@ -42,6 +42,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Nenhum alimento adicionado'), findsOneWidget);
     expect(find.text('Adicionar alimentos'), findsOneWidget);
+    expect(find.text('Formulacoes salvas'), findsOneWidget);
+    expect(find.text('Salvar formulacao'), findsOneWidget);
     expect(find.text('Consumo kg MS/dia'), findsNothing);
 
     await tester.ensureVisible(find.text('Adicionar alimentos'));

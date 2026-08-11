@@ -7,6 +7,7 @@ import '../../../core/formatters/br_decimal_formatter.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../data/nutrition_catalog_loader.dart';
 import '../data/nutrition_local_store.dart';
+import '../data/saved_formulation_repository.dart';
 import '../domain/editable_food.dart';
 import '../domain/nutrition_calculator.dart';
 import '../domain/nutrition_inputs.dart';
@@ -32,6 +33,7 @@ class _NutritionPageState extends State<NutritionPage> {
   static const _pdfReport = NutritionPdfReport();
   static const _formatter = BrDecimalFormatter();
   final _store = NutritionLocalStore.defaultStore();
+  final _formulationRepository = SavedFormulationRepository.defaultRepository();
   final _catalogLoader = const NutritionCatalogLoader();
   final List<EditableFood> _editableFoods = [];
   final Set<String> _formulationFoodKeys = {};
@@ -147,6 +149,7 @@ class _NutritionPageState extends State<NutritionPage> {
     for (final controller in _parameterControllers.values) {
       controller.dispose();
     }
+    unawaited(_formulationRepository.close());
     super.dispose();
   }
 
@@ -315,6 +318,243 @@ class _NutritionPageState extends State<NutritionPage> {
   void _removeFoodFromFormulation(String foodKey) {
     setState(() => _formulationFoodKeys.remove(foodKey));
     _calculate(showValidationError: false);
+  }
+
+  Future<void> _saveCurrentFormulation() async {
+    if (_formulationFoodKeys.isEmpty) {
+      return;
+    }
+    var name = '';
+    final selectedName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Salvar formulacao'),
+          content: SizedBox(
+            width: 440,
+            child: TextFormField(
+              autofocus: true,
+              maxLength: 80,
+              decoration: const InputDecoration(
+                labelText: 'Nome da formulacao',
+                hintText: 'Ex.: Dieta de confinamento - lote 01',
+              ),
+              onChanged: (value) => setDialogState(() => name = value),
+              onFieldSubmitted: (value) {
+                if (value.trim().isNotEmpty) {
+                  Navigator.of(dialogContext).pop(value.trim());
+                }
+              },
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: name.trim().isEmpty
+                  ? null
+                  : () => Navigator.of(dialogContext).pop(name.trim()),
+              child: const Text('Salvar'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (selectedName == null || !mounted) {
+      return;
+    }
+
+    try {
+      await _formulationRepository.save(
+        name: selectedName,
+        payload: _buildFormulationProfile(),
+      );
+      if (mounted) {
+        setState(() {
+          _feedbackMessage = 'Formulacao "$selectedName" salva.';
+          _feedbackIsError = false;
+        });
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _feedbackMessage = 'Nao foi possivel salvar a formulacao: $error';
+          _feedbackIsError = true;
+        });
+      }
+    }
+  }
+
+  Future<void> _showSavedFormulations() async {
+    List<SavedFormulation> formulations;
+    try {
+      formulations = await _formulationRepository.list();
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _feedbackMessage = 'Nao foi possivel abrir as formulacoes: $error';
+          _feedbackIsError = true;
+        });
+      }
+      return;
+    }
+    if (!mounted) return;
+
+    final selected = await showDialog<SavedFormulation>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => Dialog(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680, maxHeight: 600),
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Formulacoes salvas',
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () => Navigator.of(dialogContext).pop(),
+                        tooltip: 'Fechar',
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Selecione uma formulacao para carregar todos os dados do cenario.',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          color: AppTheme.muted,
+                        ),
+                  ),
+                  const SizedBox(height: 16),
+                  Expanded(
+                    child: formulations.isEmpty
+                        ? const Center(
+                            child: Text('Nenhuma formulacao salva.'),
+                          )
+                        : ListView.separated(
+                            itemCount: formulations.length,
+                            separatorBuilder: (_, __) =>
+                                const Divider(height: 1),
+                            itemBuilder: (context, index) {
+                              final formulation = formulations[index];
+                              return ListTile(
+                                leading: const CircleAvatar(
+                                  child: Icon(Icons.pie_chart_outline),
+                                ),
+                                title: Text(formulation.name),
+                                subtitle: Text(
+                                  'Salva em ${_formatSavedDate(formulation.updatedAt)}',
+                                ),
+                                onTap: () => Navigator.of(dialogContext)
+                                    .pop(formulation),
+                                trailing: IconButton(
+                                  tooltip: 'Excluir ${formulation.name}',
+                                  icon: const Icon(Icons.delete_outline),
+                                  onPressed: () async {
+                                    final confirmed =
+                                        await _confirmDeleteFormulation(
+                                      dialogContext,
+                                      formulation.name,
+                                    );
+                                    if (!confirmed) return;
+                                    await _formulationRepository
+                                        .delete(formulation.id);
+                                    formulations =
+                                        await _formulationRepository.list();
+                                    if (dialogContext.mounted) {
+                                      setDialogState(() {});
+                                    }
+                                  },
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (selected == null || !mounted) return;
+
+    _applyFormulationProfile(selected.payload);
+    _calculate(showValidationError: false);
+    setState(() {
+      _feedbackMessage = 'Formulacao "${selected.name}" carregada.';
+      _feedbackIsError = false;
+    });
+  }
+
+  Future<bool> _confirmDeleteFormulation(
+    BuildContext context,
+    String name,
+  ) async {
+    return await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Excluir formulacao?'),
+            content: Text(
+              'A formulacao "$name" sera removida permanentemente.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: const Text('Excluir'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+  }
+
+  Map<String, Object?> _buildFormulationProfile() => {
+        'entrada': _buildEntradaProfile(),
+        'parameters': {
+          for (final entry in _parameterControllers.entries)
+            entry.key: entry.value.text,
+        },
+        'formulationFoodKeys': _formulationFoodKeys.toList(growable: false),
+      };
+
+  void _applyFormulationProfile(Map<String, Object?> profile) {
+    final entrada = profile['entrada'];
+    final parameters = profile['parameters'];
+    final formulationFoodKeys = profile['formulationFoodKeys'];
+    if (entrada is Map<String, dynamic>) {
+      _applyEntradaProfile(entrada);
+    }
+    if (parameters is Map<String, dynamic>) {
+      _applyParameters(parameters);
+    }
+    _formulationFoodKeys.clear();
+    if (formulationFoodKeys is List) {
+      final catalogKeys = _editableFoods.map((food) => food.key).toSet();
+      _formulationFoodKeys.addAll(
+        formulationFoodKeys.whereType<String>().where(catalogKeys.contains),
+      );
+    }
+  }
+
+  String _formatSavedDate(DateTime value) {
+    String two(int number) => number.toString().padLeft(2, '0');
+    return '${two(value.day)}/${two(value.month)}/${value.year} '
+        '${two(value.hour)}:${two(value.minute)}';
   }
 
   Future<void> _exportPdf() async {

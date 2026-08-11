@@ -14,7 +14,7 @@ class NutribovinosApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Nutribovinos Desktop',
+      title: 'Nutribovinos',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       initialRoute: AppRoute.nutrition.path,

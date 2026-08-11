@@ -16,7 +16,7 @@ class MigrationOverviewPage extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         children: [
           Text(
-            'Nutribovinos Desktop',
+            'Nutribovinos',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 8),
