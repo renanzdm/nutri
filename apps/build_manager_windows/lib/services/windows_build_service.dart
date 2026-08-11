@@ -24,6 +24,8 @@ class WindowsBuildService {
 
   Future<WindowsBuildResult> build(WindowsBuildRequest request) async {
     _validateRequest(request);
+    final versionName = request.versionName.trim();
+    final buildNumber = request.buildNumber.trim();
     await Directory(baseDirectory).create(recursive: true);
     await _synchronizeRepository(request);
 
@@ -54,8 +56,8 @@ class WindowsBuildService {
         'build',
         'windows',
         '--release',
-        '--build-name=${request.versionName}',
-        '--build-number=${request.buildNumber}',
+        '--build-name=$versionName',
+        '--build-number=$buildNumber',
         '--dart-define=APP_ENV=production',
         '--dart-define=LICENSE_PUBLIC_KEY=${request.publicKeyBase64}',
       ],
@@ -65,9 +67,10 @@ class WindowsBuildService {
 
     final releaseDirectory = await _findReleaseDirectory(projectDirectory);
     final artifact = await _packageRelease(
+      projectDirectory: projectDirectory,
       releaseDirectory: releaseDirectory,
-      versionName: request.versionName,
-      buildNumber: request.buildNumber,
+      versionName: versionName,
+      buildNumber: buildNumber,
     );
 
     return WindowsBuildResult(
@@ -92,6 +95,14 @@ class WindowsBuildService {
         request.versionName.trim().isEmpty ||
         request.buildNumber.trim().isEmpty) {
       throw const FormatException('Preencha todos os dados do build.');
+    }
+    if (!RegExp(r'^\d+\.\d+\.\d+$').hasMatch(request.versionName.trim())) {
+      throw const FormatException('Use a versao no formato 1.0.0.');
+    }
+    if (!RegExp(r'^\d+$').hasMatch(request.buildNumber.trim())) {
+      throw const FormatException(
+        'O numero do build deve conter apenas numeros.',
+      );
     }
     if (request.publicKeyBase64.trim().isEmpty) {
       throw const FormatException('A chave publica de licenca nao foi criada.');
@@ -247,17 +258,13 @@ class WindowsBuildService {
   }
 
   Future<_PackagedArtifact> _packageRelease({
+    required String projectDirectory,
     required String releaseDirectory,
     required String versionName,
     required String buildNumber,
   }) async {
     await Directory(outputDirectory).create(recursive: true);
-    final stamp = DateTime.now()
-        .toUtc()
-        .toIso8601String()
-        .replaceAll(RegExp(r'[^0-9]'), '')
-        .substring(0, 14);
-    final baseName = 'Nutribovinos-Windows-$versionName-$buildNumber-$stamp';
+    final baseName = 'Nutribovinos-Setup-$versionName';
     final inno = await _findInnoCompiler();
 
     if (inno != null) {
@@ -267,21 +274,17 @@ class WindowsBuildService {
         releaseDirectory: releaseDirectory,
         outputBaseName: baseName,
         versionName: versionName,
+        buildNumber: buildNumber,
+        installerIconPath:
+            '$projectDirectory${Platform.pathSeparator}windows${Platform.pathSeparator}runner${Platform.pathSeparator}resources${Platform.pathSeparator}app_icon.ico',
       );
       return _PackagedArtifact(installerPath, true);
     }
 
-    _log('Inno Setup nao encontrado. Gerando pacote ZIP completo...');
-    final zipPath = '$outputDirectory${Platform.pathSeparator}$baseName.zip';
-    await _run(
-      'powershell',
-      [
-        '-NoProfile',
-        '-Command',
-        'Compress-Archive -LiteralPath ${_psQuote(releaseDirectory)} -DestinationPath ${_psQuote(zipPath)}',
-      ],
+    throw StateError(
+      'Inno Setup 6 nao encontrado. Instale o Inno Setup 6 para gerar o '
+      'instalador profissional do Nutribovinos.',
     );
-    return _PackagedArtifact(zipPath, false);
   }
 
   Future<String?> _findInnoCompiler() async {
@@ -302,6 +305,8 @@ class WindowsBuildService {
     required String releaseDirectory,
     required String outputBaseName,
     required String versionName,
+    required String buildNumber,
+    required String installerIconPath,
   }) async {
     final executables = await Directory(releaseDirectory)
         .list()
@@ -321,33 +326,25 @@ class WindowsBuildService {
     final executableName = executable.uri.pathSegments.last;
     final scriptPath =
         '$baseDirectory${Platform.pathSeparator}installer-$outputBaseName.iss';
-    final script = '''
-[Setup]
-AppId={{7B6F471D-8FC8-4EA7-8E8B-2BB298A8427B}
-AppName=Nutribovinos
-AppVersion=$versionName
-DefaultDirName={autopf}\\Nutribovinos
-DefaultGroupName=Nutribovinos
-OutputDir=$outputDirectory
-OutputBaseFilename=$outputBaseName
-Compression=lzma2
-SolidCompression=yes
-ArchitecturesAllowed=x64compatible
-ArchitecturesInstallIn64BitMode=x64compatible
-WizardStyle=modern
-
-[Files]
-Source: "$releaseDirectory\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-
-[Icons]
-Name: "{autoprograms}\\Nutribovinos"; Filename: "{app}\\$executableName"
-Name: "{autodesktop}\\Nutribovinos"; Filename: "{app}\\$executableName"
-
-[Run]
-Filename: "{app}\\$executableName"; Description: "Abrir Nutribovinos"; Flags: nowait postinstall skipifsilent
-''';
+    final script = buildInnoInstallerScript(
+      releaseDirectory: releaseDirectory,
+      outputDirectory: outputDirectory,
+      outputBaseName: outputBaseName,
+      versionName: versionName,
+      buildNumber: buildNumber,
+      executableName: executableName,
+      installerIconPath:
+          await File(installerIconPath).exists() ? installerIconPath : null,
+    );
     await File(scriptPath).writeAsString(script, flush: true);
-    await _run(compilerPath, [scriptPath]);
+    try {
+      await _run(compilerPath, [scriptPath]);
+    } finally {
+      final scriptFile = File(scriptPath);
+      if (await scriptFile.exists()) {
+        await scriptFile.delete();
+      }
+    }
     return '$outputDirectory${Platform.pathSeparator}$outputBaseName.exe';
   }
 
@@ -388,9 +385,67 @@ Filename: "{app}\\$executableName"; Description: "Abrir Nutribovinos"; Flags: no
     return exitCode;
   }
 
-  String _psQuote(String value) => "'${value.replaceAll("'", "''")}'";
-
   void _log(String message) => onLog?.call(message);
+}
+
+String buildInnoInstallerScript({
+  required String releaseDirectory,
+  required String outputDirectory,
+  required String outputBaseName,
+  required String versionName,
+  required String buildNumber,
+  required String executableName,
+  String? installerIconPath,
+}) {
+  final setupIcon =
+      installerIconPath == null ? '' : 'SetupIconFile="$installerIconPath"\n';
+  return '''
+[Setup]
+AppId={{7B6F471D-8FC8-4EA7-8E8B-2BB298A8427B}
+AppName=Nutribovinos
+AppVerName=Nutribovinos $versionName
+AppVersion=$versionName
+AppPublisher=Nutribovinos
+AppCopyright=Copyright (C) 2026 Nutribovinos
+DefaultDirName={autopf}\\Nutribovinos
+DefaultGroupName=Nutribovinos
+DisableProgramGroupPage=yes
+PrivilegesRequired=admin
+OutputDir=$outputDirectory
+OutputBaseFilename=$outputBaseName
+Compression=lzma2
+SolidCompression=yes
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+WizardStyle=modern
+DisableWelcomePage=no
+CloseApplications=yes
+RestartApplications=no
+UsePreviousAppDir=yes
+UsePreviousGroup=yes
+UninstallDisplayIcon={app}\\$executableName
+VersionInfoCompany=Nutribovinos
+VersionInfoDescription=Instalador do Nutribovinos
+VersionInfoProductName=Nutribovinos
+VersionInfoProductVersion=$versionName
+VersionInfoVersion=$versionName.$buildNumber
+$setupIcon
+[Languages]
+Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\\BrazilianPortuguese.isl"
+
+[Files]
+Source: "$releaseDirectory\\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[Tasks]
+Name: "desktopicon"; Description: "Criar um atalho na Área de Trabalho"; GroupDescription: "Atalhos adicionais:"; Flags: checkedonce
+
+[Icons]
+Name: "{autoprograms}\\Nutribovinos"; Filename: "{app}\\$executableName"
+Name: "{autodesktop}\\Nutribovinos"; Filename: "{app}\\$executableName"; Tasks: desktopicon
+
+[Run]
+Filename: "{app}\\$executableName"; Description: "Abrir Nutribovinos"; Flags: nowait postinstall skipifsilent
+''';
 }
 
 class _PackagedArtifact {

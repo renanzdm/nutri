@@ -303,6 +303,11 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
         ),
         const SizedBox(height: 20),
         _keyStatus(),
+        const SizedBox(height: 12),
+        const Text(
+          'O resultado sera um instalador em portugues, pronto para ser '
+          'enviado ao cliente. Requer Inno Setup 6 instalado neste computador.',
+        ),
         const SizedBox(height: 20),
         FilledButton.icon(
           onPressed: _busy ? null : _buildWindows,
