@@ -17,7 +17,8 @@ class BuildManagerPage extends StatefulWidget {
 }
 
 class _BuildManagerPageState extends State<BuildManagerPage> {
-  final _repositoryController = TextEditingController();
+  static const _repositoryUrl = 'https://github.com/renanzdm/nutri';
+
   final _branchController = TextEditingController(text: 'main');
   final _projectPathController =
       TextEditingController(text: 'apps/desktop_flutter');
@@ -43,7 +44,6 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
 
   @override
   void dispose() {
-    _repositoryController.dispose();
     _branchController.dispose();
     _projectPathController.dispose();
     _versionController.dispose();
@@ -84,7 +84,7 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
       final service = WindowsBuildService(onLog: _appendLog);
       final result = await service.build(
         WindowsBuildRequest(
-          repositoryUrl: _repositoryController.text,
+          repositoryUrl: _repositoryUrl,
           branch: _branchController.text,
           flutterProjectPath: _projectPathController.text,
           versionName: _versionController.text,
@@ -229,11 +229,11 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
         Text('Origem do projeto',
             style: Theme.of(context).textTheme.titleLarge),
         const SizedBox(height: 16),
-        TextField(
-          controller: _repositoryController,
+        TextFormField(
+          initialValue: _repositoryUrl,
+          readOnly: true,
           decoration: const InputDecoration(
-            labelText: 'Link HTTPS do repositorio GitHub',
-            hintText: 'https://github.com/empresa/nutribovinos.git',
+            labelText: 'Repositorio GitHub',
           ),
         ),
         const SizedBox(height: 12),

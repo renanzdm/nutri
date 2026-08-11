@@ -58,6 +58,34 @@ void main() {
     expect(rentability['receitaLiquida'], closeTo(1158.8714464043, 0.0000001));
   });
 
+  test('leaves diet-dependent rentability empty without foods', () {
+    final rentability = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'cornSilageDietDryMatter': 0,
+              'cornGrainDietDryMatter': 0,
+            },
+          ),
+        )
+        .snapshot
+        .rentability;
+
+    expect(rentability['diasEngorda'], isNotNull);
+    expect(rentability['ganhoArroba'], isNotNull);
+    expect(rentability['custoOperacional'], isNotNull);
+    expect(rentability['custoBoiMagro'], isNotNull);
+    expect(rentability['receitaBoiGordo'], isNotNull);
+    expect(rentability['custoAlimentar'], isNull);
+    expect(rentability['custoAlimentarPeriodo'], isNull);
+    expect(rentability['custoArrobaEngordada'], isNull);
+    expect(rentability['custoNoPeriodo'], isNull);
+    expect(rentability['custoTotal'], isNull);
+    expect(rentability['receitaLiquida'], isNull);
+    expect(rentability['rentabilidadePeriodoPct'], isNull);
+    expect(rentability['rentabilidadeMesPct'], isNull);
+  });
+
   test('accepts comma decimal parameter values', () {
     final input = _referenceInput(
       overrides: {

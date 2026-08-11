@@ -17,6 +17,23 @@ extension _RentabilityTabBuilder on _NutritionPageState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.icon(
+            onPressed:
+                result.snapshot.formulation.foodRows.isEmpty || _exportingPdf
+                    ? null
+                    : _exportPdf,
+            icon: _exportingPdf
+                ? const SizedBox.square(
+                    dimension: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.picture_as_pdf_outlined),
+            label: Text(_exportingPdf ? 'Gerando PDF...' : 'Gerar PDF'),
+          ),
+        ),
+        const SizedBox(height: 12),
         _SectionCard(
           title: 'Desempenho do lote',
           subtitle:

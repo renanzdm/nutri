@@ -496,17 +496,26 @@ class NutritionCalculator {
     final pesoEntradaMA = input.initialWeightKg / 30;
     final pesoSaidaMA = (input.finalWeightKg * carcassYield) / 15;
     final ganhoArroba = math.max(pesoSaidaMA - pesoEntradaMA, 0);
-    final custoAlimentarDiario = formulation.costPerDay ?? 0;
+    final hasFormulatedDiet = formulation.foodRows.isNotEmpty;
+    final custoAlimentarDiario =
+        hasFormulatedDiet ? formulation.costPerDay : null;
     final custoOperacionalDiario = input.operationalCostPerDay;
-    final custoAlimentarPeriodo = custoAlimentarDiario * days;
+    final custoAlimentarPeriodo =
+        custoAlimentarDiario != null ? custoAlimentarDiario * days : null;
     final custoOperacionalPeriodo = custoOperacionalDiario * days;
     final custoBoiMagro = pesoEntradaMA * input.boiMagroPrice;
-    final custoNoPeriodo = custoAlimentarPeriodo + custoOperacionalPeriodo;
-    final custoTotal = custoBoiMagro + custoNoPeriodo;
+    final custoNoPeriodo = custoAlimentarPeriodo != null
+        ? custoAlimentarPeriodo + custoOperacionalPeriodo
+        : null;
+    final custoTotal =
+        custoNoPeriodo != null ? custoBoiMagro + custoNoPeriodo : null;
     final receitaBoiGordo = pesoSaidaMA * input.boiGordoPrice;
-    final receitaLiquida = receitaBoiGordo - custoTotal;
+    final receitaLiquida =
+        custoTotal != null ? receitaBoiGordo - custoTotal : null;
     final rentabilidadePeriodoPct =
-        custoTotal > 0 ? receitaLiquida / custoTotal : null;
+        custoTotal != null && custoTotal > 0 && receitaLiquida != null
+            ? receitaLiquida / custoTotal
+            : null;
     final rentabilidadeMesPct = rentabilidadePeriodoPct != null && days > 0
         ? rentabilidadePeriodoPct / (days / 30)
         : null;
@@ -524,8 +533,9 @@ class NutritionCalculator {
       'custoOperacional': custoOperacionalDiario,
       'custoAlimentarPeriodo': custoAlimentarPeriodo,
       'custoOperacionalPeriodo': custoOperacionalPeriodo,
-      'custoArrobaEngordada':
-          ganhoArroba > 0 ? custoNoPeriodo / ganhoArroba : null,
+      'custoArrobaEngordada': custoNoPeriodo != null && ganhoArroba > 0
+          ? custoNoPeriodo / ganhoArroba
+          : null,
       'precoBoiMagro': input.boiMagroPrice,
       'custoBoiMagro': custoBoiMagro,
       'custoNoPeriodo': custoNoPeriodo,

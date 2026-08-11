@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/formatters/br_decimal_formatter.dart';
@@ -10,6 +11,7 @@ import '../domain/editable_food.dart';
 import '../domain/nutrition_calculator.dart';
 import '../domain/nutrition_inputs.dart';
 import '../domain/nutrition_snapshot.dart';
+import '../services/nutrition_pdf_report.dart';
 
 part 'tabs/entrada_tab.dart';
 part 'tabs/foods_tab.dart';
@@ -27,10 +29,12 @@ class NutritionPage extends StatefulWidget {
 
 class _NutritionPageState extends State<NutritionPage> {
   static const _calculator = NutritionCalculator();
+  static const _pdfReport = NutritionPdfReport();
   static const _formatter = BrDecimalFormatter();
   final _store = NutritionLocalStore.defaultStore();
   final _catalogLoader = const NutritionCatalogLoader();
   final List<EditableFood> _editableFoods = [];
+  final Set<String> _formulationFoodKeys = {};
 
   final _initialWeightController = TextEditingController(text: '400');
   final _finalWeightController = TextEditingController(text: '550');
@@ -52,6 +56,7 @@ class _NutritionPageState extends State<NutritionPage> {
   String? _feedbackMessage;
   bool _feedbackIsError = false;
   bool _headerCollapsed = false;
+  bool _exportingPdf = false;
   bool _catalogLoading = true;
   String? _catalogError;
 
@@ -86,7 +91,7 @@ class _NutritionPageState extends State<NutritionPage> {
       for (final food in _editableFoods) {
         _controller('${food.key}Price', food.price);
         _controller('${food.key}DryMatter', food.dryMatterPct);
-        _controller('${food.key}DietDryMatter', food.dietPct);
+        _controller('${food.key}DietDryMatter', '');
         _controller('${food.key}Tdn', food.tdnPct);
         _controller('${food.key}Protein', food.proteinPct);
         _controller('${food.key}RumenProtein', food.rumenProteinPct);
@@ -302,6 +307,77 @@ class _NutritionPageState extends State<NutritionPage> {
     _scheduleCalculation();
   }
 
+  void _addFormulationFoods(Iterable<String> foodKeys) {
+    setState(() => _formulationFoodKeys.addAll(foodKeys));
+    _calculate(showValidationError: false);
+  }
+
+  void _removeFoodFromFormulation(String foodKey) {
+    setState(() => _formulationFoodKeys.remove(foodKey));
+    _calculate(showValidationError: false);
+  }
+
+  Future<void> _exportPdf() async {
+    final result = _result;
+    if (result == null || result.snapshot.formulation.foodRows.isEmpty) {
+      return;
+    }
+
+    setState(() => _exportingPdf = true);
+    try {
+      final now = DateTime.now();
+      final bytes = await _pdfReport.generate(
+        inputs: result.inputs as NutritionInputs,
+        snapshot: result.snapshot,
+        foodNames: _foodNames,
+        foodCategories: {
+          for (final food in _editableFoods) food.key: food.category,
+        },
+        generatedAt: now,
+      );
+      final fileName = _pdfFileName(now);
+      final location = await getSaveLocation(
+        suggestedName: fileName,
+        acceptedTypeGroups: const [
+          XTypeGroup(label: 'Documento PDF', extensions: ['pdf']),
+        ],
+      );
+      if (location == null) {
+        return;
+      }
+
+      await XFile.fromData(
+        bytes,
+        mimeType: 'application/pdf',
+        name: fileName,
+      ).saveTo(location.path);
+
+      if (mounted) {
+        setState(() {
+          _feedbackMessage = 'Relatorio PDF salvo com sucesso.';
+          _feedbackIsError = false;
+        });
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _feedbackMessage = 'Nao foi possivel gerar o PDF: $error';
+          _feedbackIsError = true;
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _exportingPdf = false);
+      }
+    }
+  }
+
+  String _pdfFileName(DateTime value) {
+    String two(int number) => number.toString().padLeft(2, '0');
+    return 'relatorio_nutribovinos_${value.year}${two(value.month)}'
+        '${two(value.day)}_${two(value.hour)}${two(value.minute)}.pdf';
+  }
+
   void _calculate({bool showValidationError = true}) {
     _calculationDebounce?.cancel();
     final input = _buildInputs(showValidationError: showValidationError);
@@ -327,6 +403,7 @@ class _NutritionPageState extends State<NutritionPage> {
     await _store.saveProfile({
       'entrada': _buildEntradaProfile(),
       'parameters': _buildParameters(),
+      'formulationFoodKeys': _formulationFoodKeys.toList(growable: false),
     });
 
     if (!mounted) {
@@ -343,6 +420,7 @@ class _NutritionPageState extends State<NutritionPage> {
     final profile = await _store.loadProfile();
     final entrada = profile['entrada'];
     final parameters = profile['parameters'];
+    final formulationFoodKeys = profile['formulationFoodKeys'];
 
     if (entrada is Map<String, dynamic>) {
       _applyEntradaProfile(entrada);
@@ -350,6 +428,22 @@ class _NutritionPageState extends State<NutritionPage> {
 
     if (parameters is Map<String, dynamic>) {
       _applyParameters(parameters);
+    }
+
+    _formulationFoodKeys.clear();
+    if (formulationFoodKeys is List) {
+      final catalogKeys = _editableFoods.map((food) => food.key).toSet();
+      _formulationFoodKeys.addAll(
+        formulationFoodKeys.whereType<String>().where(catalogKeys.contains),
+      );
+    } else if (parameters is Map<String, dynamic>) {
+      for (final food in _editableFoods) {
+        final value = parameters['${food.key}DietDryMatter'];
+        final parsed = _optionalDecimal(value?.toString() ?? '');
+        if (parsed != null && parsed > 0) {
+          _formulationFoodKeys.add(food.key);
+        }
+      }
     }
 
     if (!mounted) {
@@ -380,10 +474,11 @@ class _NutritionPageState extends State<NutritionPage> {
     _controller('mixer1CapacityKg').text = '800';
     _controller('mixer2CapacityKg').text = '1000';
     _controller('mixer3CapacityKg').text = '1000';
+    _formulationFoodKeys.clear();
     for (final food in _editableFoods) {
       _controller('${food.key}Price').text = food.price;
       _controller('${food.key}DryMatter').text = food.dryMatterPct;
-      _controller('${food.key}DietDryMatter').text = food.dietPct;
+      _controller('${food.key}DietDryMatter').text = '';
       _controller('${food.key}Tdn').text = food.tdnPct;
       _controller('${food.key}Protein').text = food.proteinPct;
       _controller('${food.key}RumenProtein').text = food.rumenProteinPct;
@@ -481,7 +576,12 @@ class _NutritionPageState extends State<NutritionPage> {
       parameters['${food.key}DryMatter'] =
           _optionalPercent(_controller('${food.key}DryMatter').text) ?? 0;
       parameters['${food.key}DietDryMatter'] =
-          _optionalPercent(_controller('${food.key}DietDryMatter').text) ?? 0;
+          _formulationFoodKeys.contains(food.key)
+              ? _optionalPercent(
+                    _controller('${food.key}DietDryMatter').text,
+                  ) ??
+                  0
+              : 0;
       for (final suffix in percentCompositionSuffixes) {
         parameters['${food.key}$suffix'] =
             _optionalPercent(_controller('${food.key}$suffix').text) ?? 0;

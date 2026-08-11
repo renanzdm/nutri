@@ -4,64 +4,242 @@ extension _FormulationTabBuilder on _NutritionPageState {
   Widget _buildFormulationTab() {
     final formulation = _result?.snapshot.formulation;
     final formulationRows = {
-      for (final row in formulation?.foodRows ?? const <FormulationFoodRow>[]) row.foodKey: row,
+      for (final row in formulation?.foodRows ?? const <FormulationFoodRow>[])
+        row.foodKey: row,
     };
+    final selectedFoods = _editableFoods
+        .where((food) => _formulationFoodKeys.contains(food.key))
+        .toList(growable: false);
 
     return _SectionCard(
       title: 'Formulacao',
-      subtitle: 'Defina a participacao dos alimentos e acompanhe consumo, materia original e custo por linha.',
+      subtitle:
+          'Defina a participacao dos alimentos e acompanhe consumo, materia original e custo por linha.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _FoodTable(
-            columns: const [
-              'Alimento',
-              'Grupo',
-              'Custo kg MO',
-              'Materia seca %',
-              'Participacao MS %',
-              'Consumo kg MS/dia',
-              'Consumo kg IMO/dia',
-              '% Dieta IMO',
-              'Custo por dia',
-            ],
-            rows: _editableFoods
-                .map(
-                  (food) => [
-                    Text(food.name),
-                    Text(food.category),
-                    _CompactNumberField(
-                      controller: _controller('${food.key}Price'),
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: _showAddFoodsDialog,
+              icon: const Icon(Icons.add),
+              label: const Text('Adicionar alimentos'),
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (selectedFoods.isEmpty)
+            const _EmptyFormulation()
+          else ...[
+            _FoodTable(
+              columns: const [
+                'Alimento',
+                'Grupo',
+                'Custo kg MO',
+                'Materia seca %',
+                'Participacao MS %',
+                'Consumo kg MS/dia',
+                'Consumo kg IMO/dia',
+                '% Dieta IMO',
+                'Custo por dia',
+                'Acoes',
+              ],
+              rows: selectedFoods
+                  .map(
+                    (food) => [
+                      Text(food.name),
+                      Text(food.category),
+                      _CompactNumberField(
+                        controller: _controller('${food.key}Price'),
+                      ),
+                      _CompactNumberField(
+                        controller: _controller('${food.key}DryMatter'),
+                      ),
+                      _CompactNumberField(
+                        controller: _controller('${food.key}DietDryMatter'),
+                      ),
+                      _ReadOnlyValueCell(
+                        value:
+                            formulationRows[food.key]?.dryMatterIntakeKgPerDay,
+                        suffix: 'kg',
+                      ),
+                      _ReadOnlyValueCell(
+                        value: formulationRows[food.key]
+                            ?.originalMatterIntakeKgPerDay,
+                        suffix: 'kg',
+                      ),
+                      _ReadOnlyValueCell(
+                        value:
+                            formulationRows[food.key]?.originalMatterSharePct,
+                        suffix: '%',
+                        multiplier: 100,
+                      ),
+                      _ReadOnlyValueCell(
+                        value: formulationRows[food.key]?.costPerDay,
+                        suffix: 'R\$',
+                      ),
+                      IconButton(
+                        onPressed: () => _removeFoodFromFormulation(food.key),
+                        tooltip: 'Remover ${food.name}',
+                        icon: const Icon(Icons.delete_outline),
+                      ),
+                    ],
+                  )
+                  .toList(growable: false),
+            ),
+            const SizedBox(height: 16),
+            _FormulationResultsPanel(formulation: formulation),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showAddFoodsDialog() async {
+    final availableFoods = _editableFoods
+        .where((food) => !_formulationFoodKeys.contains(food.key))
+        .toList(growable: false);
+    final selectedKeys = <String>{};
+    var query = '';
+
+    final foodsToAdd = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final filteredFoods = availableFoods.where((food) {
+            final normalizedQuery = query.trim().toLowerCase();
+            return normalizedQuery.isEmpty ||
+                food.name.toLowerCase().contains(normalizedQuery) ||
+                food.category.toLowerCase().contains(normalizedQuery);
+          }).toList(growable: false);
+
+          return Dialog(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680, maxHeight: 620),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Adicionar alimentos',
+                      style: Theme.of(context).textTheme.headlineSmall,
                     ),
-                    _CompactNumberField(
-                      controller: _controller('${food.key}DryMatter'),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Selecione os ingredientes que serao usados nesta formulacao.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: AppTheme.muted,
+                          ),
                     ),
-                    _CompactNumberField(
-                      controller: _controller('${food.key}DietDryMatter'),
+                    const SizedBox(height: 18),
+                    TextField(
+                      autofocus: true,
+                      onChanged: (value) => setDialogState(() => query = value),
+                      decoration: const InputDecoration(
+                        labelText: 'Buscar alimento ou grupo',
+                        prefixIcon: Icon(Icons.search),
+                      ),
                     ),
-                    _ReadOnlyValueCell(
-                      value: formulationRows[food.key]?.dryMatterIntakeKgPerDay,
-                      suffix: 'kg',
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: filteredFoods.isEmpty
+                          ? Center(
+                              child: Text(
+                                availableFoods.isEmpty
+                                    ? 'Todos os alimentos ja foram adicionados.'
+                                    : 'Nenhum alimento encontrado.',
+                              ),
+                            )
+                          : ListView.separated(
+                              itemCount: filteredFoods.length,
+                              separatorBuilder: (_, __) =>
+                                  const Divider(height: 1),
+                              itemBuilder: (context, index) {
+                                final food = filteredFoods[index];
+                                return CheckboxListTile(
+                                  value: selectedKeys.contains(food.key),
+                                  title: Text(food.name),
+                                  subtitle: Text(food.category),
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  onChanged: (selected) {
+                                    setDialogState(() {
+                                      if (selected ?? false) {
+                                        selectedKeys.add(food.key);
+                                      } else {
+                                        selectedKeys.remove(food.key);
+                                      }
+                                    });
+                                  },
+                                );
+                              },
+                            ),
                     ),
-                    _ReadOnlyValueCell(
-                      value: formulationRows[food.key]?.originalMatterIntakeKgPerDay,
-                      suffix: 'kg',
-                    ),
-                    _ReadOnlyValueCell(
-                      value: formulationRows[food.key]?.originalMatterSharePct,
-                      suffix: '%',
-                      multiplier: 100,
-                    ),
-                    _ReadOnlyValueCell(
-                      value: formulationRows[food.key]?.costPerDay,
-                      suffix: 'R\$',
+                    const SizedBox(height: 18),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                          child: const Text('Cancelar'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: selectedKeys.isEmpty
+                              ? null
+                              : () => Navigator.of(dialogContext).pop(
+                                    selectedKeys.toList(growable: false),
+                                  ),
+                          child: Text('Adicionar (${selectedKeys.length})'),
+                        ),
+                      ],
                     ),
                   ],
-                )
-                .toList(growable: false),
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (foodsToAdd == null || foodsToAdd.isEmpty || !mounted) {
+      return;
+    }
+
+    _addFormulationFoods(foodsToAdd);
+  }
+}
+
+class _EmptyFormulation extends StatelessWidget {
+  const _EmptyFormulation();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 42),
+      decoration: BoxDecoration(
+        color: AppTheme.cardAlt,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.line),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.grass_outlined, size: 42, color: AppTheme.accent),
+          const SizedBox(height: 12),
+          Text(
+            'Nenhum alimento adicionado',
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: 16),
-          _FormulationResultsPanel(formulation: formulation),
+          const SizedBox(height: 6),
+          Text(
+            'Use o botao Adicionar alimentos para montar a dieta.',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: AppTheme.muted,
+                ),
+          ),
         ],
       ),
     );
@@ -81,7 +259,8 @@ class _FormulationResultsPanel extends StatelessWidget {
 
     final rows = _nutritionReferences.map((reference) {
       final level = _currentValue(formulation!, reference);
-      final status = _statusFor(level, reference.finalTarget, reference.adaptationTarget);
+      final status =
+          _statusFor(level, reference.finalTarget, reference.adaptationTarget);
 
       return [
         Text(reference.label),
@@ -106,7 +285,8 @@ class _FormulationResultsPanel extends StatelessWidget {
 
     return _SectionCard(
       title: 'Resultados nutricionais',
-      subtitle: 'Compare o nivel da dieta com as referencias de final e adaptacao para enxergar desequilibrios rapidamente.',
+      subtitle:
+          'Compare o nivel da dieta com as referencias de final e adaptacao para enxergar desequilibrios rapidamente.',
       child: _FoodTable(
         columns: const [
           'Nutriente',
@@ -120,7 +300,8 @@ class _FormulationResultsPanel extends StatelessWidget {
     );
   }
 
-  double? _currentValue(FormulationSnapshot formulation, _NutritionReference reference) {
+  double? _currentValue(
+      FormulationSnapshot formulation, _NutritionReference reference) {
     if (reference.valueKey == 'dryMatterIntakeKgPerDay') {
       return formulation['targetDryMatterIntakeKg'];
     }
@@ -182,7 +363,9 @@ class _ReferenceValueCell extends StatelessWidget {
     return SizedBox(
       width: 150,
       child: Text(
-        target == null ? '--' : target!.format(unit: unit, multiplier: multiplier),
+        target == null
+            ? '--'
+            : target!.format(unit: unit, multiplier: multiplier),
         style: const TextStyle(
           fontSize: 13,
           color: AppTheme.foreground,
@@ -298,7 +481,8 @@ class _NutritionTarget {
   }
 
   String format({required String unit, required double multiplier}) {
-    String fmt(double value) => (value * multiplier).toStringAsFixed(2).replaceAll('.', ',');
+    String fmt(double value) =>
+        (value * multiplier).toStringAsFixed(2).replaceAll('.', ',');
 
     if (exact != null) {
       return '${fmt(exact!)} $unit';

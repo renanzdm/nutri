@@ -9,6 +9,7 @@ void main() {
     expect(find.text('Gerenciador de Builds Nutribovinos'), findsOneWidget);
     expect(find.text('Build Windows'), findsOneWidget);
     expect(find.text('Licencas'), findsOneWidget);
-    expect(find.text('Link HTTPS do repositorio GitHub'), findsOneWidget);
+    expect(find.text('Repositorio GitHub'), findsOneWidget);
+    expect(find.text('https://github.com/renanzdm/nutri'), findsOneWidget);
   });
 }

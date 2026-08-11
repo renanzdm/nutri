@@ -39,9 +39,17 @@ class WindowsBuildService {
       );
     }
 
-    await _run('flutter', ['pub', 'get'], workingDirectory: projectDirectory);
+    final flutterExecutable = await _findFlutterExecutable();
+    _log('Flutter encontrado em: $flutterExecutable');
+
     await _run(
-      'flutter',
+      flutterExecutable,
+      ['pub', 'get'],
+      workingDirectory: projectDirectory,
+      runInShell: Platform.isWindows,
+    );
+    await _run(
+      flutterExecutable,
       [
         'build',
         'windows',
@@ -52,6 +60,7 @@ class WindowsBuildService {
         '--dart-define=LICENSE_PUBLIC_KEY=${request.publicKeyBase64}',
       ],
       workingDirectory: projectDirectory,
+      runInShell: Platform.isWindows,
     );
 
     final releaseDirectory = await _findReleaseDirectory(projectDirectory);
@@ -157,6 +166,81 @@ class WindowsBuildService {
       throw const FormatException('Caminho do projeto Flutter invalido.');
     }
     return '$repositoryDirectory${Platform.pathSeparator}$normalized';
+  }
+
+  Future<String> _findFlutterExecutable() async {
+    final candidates = <String>[];
+    final flutterRoot = _environmentValue('FLUTTER_ROOT');
+    final userProfile = _environmentValue('USERPROFILE');
+
+    if (flutterRoot != null) {
+      candidates.add(
+        '$flutterRoot${Platform.pathSeparator}bin${Platform.pathSeparator}flutter.bat',
+      );
+    }
+    if (userProfile != null) {
+      candidates.addAll([
+        '$userProfile${Platform.pathSeparator}.puro${Platform.pathSeparator}envs${Platform.pathSeparator}default${Platform.pathSeparator}flutter${Platform.pathSeparator}bin${Platform.pathSeparator}flutter.bat',
+        '$userProfile${Platform.pathSeparator}.puro${Platform.pathSeparator}bin${Platform.pathSeparator}flutter.bat',
+        '$userProfile${Platform.pathSeparator}flutter${Platform.pathSeparator}bin${Platform.pathSeparator}flutter.bat',
+      ]);
+    }
+
+    final path = _environmentValue('PATH');
+    if (path != null) {
+      for (final directory in path.split(Platform.isWindows ? ';' : ':')) {
+        final cleanDirectory = directory.trim().replaceAll('"', '');
+        if (cleanDirectory.isNotEmpty) {
+          candidates.add(
+            '$cleanDirectory${Platform.pathSeparator}${Platform.isWindows ? 'flutter.bat' : 'flutter'}',
+          );
+        }
+      }
+    }
+
+    final visited = <String>{};
+    for (final candidate in candidates) {
+      if (visited.add(candidate.toLowerCase()) &&
+          await File(candidate).exists()) {
+        return candidate;
+      }
+    }
+
+    if (Platform.isWindows) {
+      try {
+        final result = await Process.run(
+          'where.exe',
+          ['flutter.bat'],
+          runInShell: false,
+        );
+        if (result.exitCode == 0) {
+          for (final line
+              in result.stdout.toString().split(RegExp(r'[\r\n]+'))) {
+            final candidate = line.trim();
+            if (candidate.isNotEmpty && await File(candidate).exists()) {
+              return candidate;
+            }
+          }
+        }
+      } on ProcessException {
+        // A mensagem abaixo orienta a configuracao quando o PATH nao existe.
+      }
+    }
+
+    throw StateError(
+      'Flutter SDK nao encontrado. Instale/configure o Flutter no PATH ou '
+      'defina a variavel FLUTTER_ROOT e abra novamente o gerenciador.',
+    );
+  }
+
+  String? _environmentValue(String name) {
+    for (final entry in Platform.environment.entries) {
+      if (entry.key.toUpperCase() == name.toUpperCase()) {
+        final value = entry.value.trim();
+        return value.isEmpty ? null : value;
+      }
+    }
+    return null;
   }
 
   Future<String> _findReleaseDirectory(String projectDirectory) async {
@@ -275,13 +359,14 @@ Filename: "{app}\\$executableName"; Description: "Abrir Nutribovinos"; Flags: no
     List<String> arguments, {
     String? workingDirectory,
     bool throwOnError = true,
+    bool runInShell = false,
   }) async {
     _log('> $executable ${arguments.join(' ')}');
     final process = await Process.start(
       executable,
       arguments,
       workingDirectory: workingDirectory,
-      runInShell: false,
+      runInShell: runInShell,
     );
     final stdoutDone = process.stdout
         .transform(const SystemEncoding().decoder)

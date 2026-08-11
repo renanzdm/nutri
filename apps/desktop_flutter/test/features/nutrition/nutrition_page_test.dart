@@ -5,6 +5,11 @@ import 'package:nutribovinos_desktop/core/config/app_config.dart';
 
 void main() {
   testWidgets('renders offline nutrition calculation page', (tester) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
     const config = AppConfig(environmentName: 'test');
 
     await tester.pumpWidget(const NutribovinosApp(config: config));
@@ -35,11 +40,25 @@ void main() {
     );
     tabController.animateTo(2);
     await tester.pumpAndSettle();
+    expect(find.text('Nenhum alimento adicionado'), findsOneWidget);
+    expect(find.text('Adicionar alimentos'), findsOneWidget);
+    expect(find.text('Consumo kg MS/dia'), findsNothing);
+
+    await tester.ensureVisible(find.text('Adicionar alimentos'));
+    await tester.tap(find.text('Adicionar alimentos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Buscar alimento ou grupo'), findsOneWidget);
+    await tester.tap(find.text('Silagem de Milho'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar (1)'));
+    await tester.pumpAndSettle();
+
     expect(find.text('Consumo kg MS/dia'), findsOneWidget);
     expect(find.text('Custo por dia'), findsWidgets);
     expect(find.text('Custo kg MO'), findsOneWidget);
     expect(find.text('Materia seca %'), findsOneWidget);
     expect(find.text('Detalhe por alimento'), findsNothing);
+    expect(find.byTooltip('Remover Silagem de Milho'), findsOneWidget);
 
     tabController.index = 3;
     await tester.pumpAndSettle();
