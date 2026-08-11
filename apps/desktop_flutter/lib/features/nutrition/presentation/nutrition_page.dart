@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../../core/formatters/br_decimal_formatter.dart';
 import '../../../shared/theme/app_theme.dart';
@@ -22,7 +23,9 @@ part 'tabs/rentability_tab.dart';
 part 'widgets/nutrition_shared_widgets.dart';
 
 class NutritionPage extends StatefulWidget {
-  const NutritionPage({super.key});
+  const NutritionPage({this.repository, super.key});
+
+  final NutritionRepository? repository;
 
   @override
   State<NutritionPage> createState() => _NutritionPageState();
@@ -33,7 +36,7 @@ class _NutritionPageState extends State<NutritionPage> {
   static const _pdfReport = NutritionPdfReport();
   static const _formatter = BrDecimalFormatter();
   final _store = NutritionLocalStore.defaultStore();
-  final _formulationRepository = SavedFormulationRepository.defaultRepository();
+  late final NutritionRepository _formulationRepository;
   final _catalogLoader = const NutritionCatalogLoader();
   final List<EditableFood> _editableFoods = [];
   final Set<String> _formulationFoodKeys = {};
@@ -66,6 +69,8 @@ class _NutritionPageState extends State<NutritionPage> {
   @override
   void initState() {
     super.initState();
+    _formulationRepository =
+        widget.repository ?? SavedFormulationRepository.defaultRepository();
     for (final controller in [
       _initialWeightController,
       _finalWeightController,
@@ -86,47 +91,23 @@ class _NutritionPageState extends State<NutritionPage> {
 
   Future<void> _loadCatalog() async {
     try {
-      final foods = await _catalogLoader.load();
+      final baseFoods = await _catalogLoader.load();
+      final customFoods = await _formulationRepository.listCustomFoods();
+      final baseKeys = baseFoods.map((food) => food.key).toSet();
+      if (customFoods.any((food) => baseKeys.contains(food.key))) {
+        throw const FormatException(
+          'Um alimento personalizado possui identificacao duplicada.',
+        );
+      }
+      final foods = [...baseFoods, ...customFoods];
       if (!mounted) {
         return;
       }
       _editableFoods.addAll(foods);
       for (final food in _editableFoods) {
-        _controller('${food.key}Price', food.price);
-        _controller('${food.key}DryMatter', food.dryMatterPct);
-        _controller('${food.key}DietDryMatter', '');
-        _controller('${food.key}Tdn', food.tdnPct);
-        _controller('${food.key}Protein', food.proteinPct);
-        _controller('${food.key}RumenProtein', food.rumenProteinPct);
-        _controller('${food.key}Fiber', food.fiberPct);
-        _controller('${food.key}EffectiveFiber', food.effectiveFiberPct);
-        _controller('${food.key}EtherExtract', food.etherExtractPct);
-        _controller('${food.key}Calcium', food.calciumGKg);
-        _controller('${food.key}Phosphorus', food.phosphorusGKg);
-        _controller('${food.key}Potassium', food.potassiumGKg);
-        _controller('${food.key}Sulfur', food.sulfurGKg);
-        _controller('${food.key}Sodium', food.sodiumGKg);
-        _controller('${food.key}Magnesium', food.magnesiumGKg);
-        _controller('${food.key}Cobalt', food.cobaltMgKg);
-        _controller('${food.key}Copper', food.copperMgKg);
-        _controller('${food.key}Iodine', food.iodineMgKg);
-        _controller('${food.key}Manganese', food.manganeseMgKg);
-        _controller('${food.key}Selenium', food.seleniumMgKg);
-        _controller('${food.key}Zinc', food.zincMgKg);
-        _controller('${food.key}Chromium', food.chromiumMgKg);
-        _controller('${food.key}Monensin', food.monensinMgKg);
-        _controller('${food.key}Virginiamycin', food.virginiamycinMgKg);
-        _controller('${food.key}Salinomycin', food.salinomycinMgKg);
-        _controller('${food.key}Starch', food.starchPct);
-        _controller('${food.key}VitaminA', food.vitaminAUiKg);
-        _controller('${food.key}Mixer1DailyKg', food.mixer1DailyKg);
-        _controller('${food.key}Mixer2DailyKg', food.mixer2DailyKg);
-        _controller('${food.key}Mixer3DailyKg', food.mixer3DailyKg);
+        _initializeFoodControllers(food);
       }
-      _foodsTabWidget = _FoodsTab(
-        foods: List.unmodifiable(_editableFoods),
-        controllerFor: (key) => _controller(key),
-      );
+      _refreshFoodsTab();
       _catalogLoading = false;
       _calculate();
     } on Object catch (error) {
@@ -136,6 +117,80 @@ class _NutritionPageState extends State<NutritionPage> {
       setState(() {
         _catalogLoading = false;
         _catalogError = error.toString();
+      });
+    }
+  }
+
+  void _initializeFoodControllers(EditableFood food) {
+    _controller('${food.key}Price', food.price);
+    _controller('${food.key}DryMatter', food.dryMatterPct);
+    _controller('${food.key}DietDryMatter', '');
+    _controller('${food.key}Tdn', food.tdnPct);
+    _controller('${food.key}Protein', food.proteinPct);
+    _controller('${food.key}RumenProtein', food.rumenProteinPct);
+    _controller('${food.key}Fiber', food.fiberPct);
+    _controller('${food.key}EffectiveFiber', food.effectiveFiberPct);
+    _controller('${food.key}EtherExtract', food.etherExtractPct);
+    _controller('${food.key}Calcium', food.calciumGKg);
+    _controller('${food.key}Phosphorus', food.phosphorusGKg);
+    _controller('${food.key}Potassium', food.potassiumGKg);
+    _controller('${food.key}Sulfur', food.sulfurGKg);
+    _controller('${food.key}Sodium', food.sodiumGKg);
+    _controller('${food.key}Magnesium', food.magnesiumGKg);
+    _controller('${food.key}Cobalt', food.cobaltMgKg);
+    _controller('${food.key}Copper', food.copperMgKg);
+    _controller('${food.key}Iodine', food.iodineMgKg);
+    _controller('${food.key}Manganese', food.manganeseMgKg);
+    _controller('${food.key}Selenium', food.seleniumMgKg);
+    _controller('${food.key}Zinc', food.zincMgKg);
+    _controller('${food.key}Chromium', food.chromiumMgKg);
+    _controller('${food.key}Monensin', food.monensinMgKg);
+    _controller('${food.key}Virginiamycin', food.virginiamycinMgKg);
+    _controller('${food.key}Salinomycin', food.salinomycinMgKg);
+    _controller('${food.key}Starch', food.starchPct);
+    _controller('${food.key}VitaminA', food.vitaminAUiKg);
+    _controller('${food.key}Mixer1DailyKg', food.mixer1DailyKg);
+    _controller('${food.key}Mixer2DailyKg', food.mixer2DailyKg);
+    _controller('${food.key}Mixer3DailyKg', food.mixer3DailyKg);
+  }
+
+  void _refreshFoodsTab() {
+    _foodsTabWidget = _FoodsTab(
+      foods: List.unmodifiable(_editableFoods),
+      controllerFor: (key) => _controller(key),
+      onAddFood: _showAddCustomFoodDialog,
+    );
+  }
+
+  Future<void> _showAddCustomFoodDialog() async {
+    final food = await showDialog<EditableFood>(
+      context: context,
+      builder: (context) => const _NewFoodDialog(),
+    );
+    if (food == null || !mounted) {
+      return;
+    }
+
+    try {
+      await _formulationRepository.addCustomFood(food);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _editableFoods.add(food);
+        _initializeFoodControllers(food);
+        _refreshFoodsTab();
+        _feedbackMessage = 'Alimento "${food.name}" adicionado.';
+        _feedbackIsError = false;
+      });
+      _calculate(showValidationError: false);
+    } on Object catch (error) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _feedbackMessage = 'Nao foi possivel adicionar o alimento: $error';
+        _feedbackIsError = true;
       });
     }
   }
@@ -841,6 +896,9 @@ class _NutritionPageState extends State<NutritionPage> {
             0;
       }
     }
+
+    parameters['foodKeys'] =
+        _editableFoods.map((food) => food.key).toList(growable: false);
 
     return parameters;
   }

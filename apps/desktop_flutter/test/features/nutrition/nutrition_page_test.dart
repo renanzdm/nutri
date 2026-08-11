@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nutribovinos_desktop/app/nutribovinos_app.dart';
 import 'package:nutribovinos_desktop/core/config/app_config.dart';
 
+import '../../support/in_memory_nutrition_repository.dart';
+
 void main() {
   testWidgets('renders offline nutrition calculation page', (tester) async {
     tester.view.physicalSize = const Size(1400, 900);
@@ -12,7 +14,12 @@ void main() {
 
     const config = AppConfig(environmentName: 'test');
 
-    await tester.pumpWidget(const NutribovinosApp(config: config));
+    await tester.pumpWidget(
+      NutribovinosApp(
+        config: config,
+        nutritionRepository: InMemoryNutritionRepository(),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('Nutricao de vacas e bois'), findsOneWidget);
@@ -41,6 +48,7 @@ void main() {
     tabController.animateTo(1);
     await tester.pumpAndSettle();
     expect(find.text('Buscar alimento'), findsOneWidget);
+    expect(find.text('Adicionar alimento'), findsOneWidget);
     expect(find.text('Todos os grupos'), findsOneWidget);
     expect(find.text('Pagina 1 de 5'), findsOneWidget);
     await tester.ensureVisible(find.byTooltip('Proxima pagina'));

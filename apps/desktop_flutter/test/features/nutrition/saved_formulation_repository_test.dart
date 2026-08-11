@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutribovinos_desktop/features/nutrition/data/saved_formulation_repository.dart';
+import 'package:nutribovinos_desktop/features/nutrition/domain/editable_food.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   test('saves, lists and deletes formulations in SQLite', () async {
@@ -32,5 +34,77 @@ void main() {
 
     await repository.delete(id);
     expect(await repository.list(), isEmpty);
+  });
+
+  test('saves and lists custom foods in SQLite', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'nutribovinos-custom-foods-',
+    );
+    final repository = SavedFormulationRepository(
+      databasePath: '${directory.path}${Platform.pathSeparator}test.db',
+    );
+    addTearDown(() async {
+      await repository.close();
+      await directory.delete(recursive: true);
+    });
+    const food = EditableFood(
+      key: 'custom_test',
+      name: 'Alimento Teste',
+      category: 'Concentrado',
+      price: '1,25',
+      dryMatterPct: '88',
+      dietPct: '',
+      proteinPct: '20',
+    );
+
+    await repository.addCustomFood(food);
+    final foods = await repository.listCustomFoods();
+
+    expect(foods, hasLength(1));
+    expect(foods.single.key, 'custom_test');
+    expect(foods.single.name, 'Alimento Teste');
+    expect(foods.single.price, '1,25');
+    expect(foods.single.proteinPct, '20');
+  });
+
+  test('upgrades the formulation database without losing saved data', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'nutribovinos-upgrade-',
+    );
+    final databasePath = '${directory.path}${Platform.pathSeparator}test.db';
+    sqfliteFfiInit();
+    final oldDatabase = await databaseFactoryFfi.openDatabase(
+      databasePath,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (database, version) async {
+          await database.execute('''
+CREATE TABLE formulations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  payload_json TEXT NOT NULL
+)
+''');
+        },
+      ),
+    );
+    await oldDatabase.insert('formulations', {
+      'name': 'Dieta preservada',
+      'created_at': '2026-08-11T12:00:00.000Z',
+      'updated_at': '2026-08-11T12:00:00.000Z',
+      'payload_json': '{}',
+    });
+    await oldDatabase.close();
+
+    final repository = SavedFormulationRepository(databasePath: databasePath);
+    addTearDown(() async {
+      await repository.close();
+      await directory.delete(recursive: true);
+    });
+
+    expect((await repository.list()).single.name, 'Dieta preservada');
+    expect(await repository.listCustomFoods(), isEmpty);
   });
 }

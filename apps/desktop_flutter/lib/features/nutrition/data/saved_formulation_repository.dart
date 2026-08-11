@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+import '../domain/editable_food.dart';
+
 class SavedFormulation {
   const SavedFormulation({
     required this.id,
@@ -19,7 +21,24 @@ class SavedFormulation {
   final Map<String, Object?> payload;
 }
 
-class SavedFormulationRepository {
+abstract interface class NutritionRepository {
+  Future<int> save({
+    required String name,
+    required Map<String, Object?> payload,
+  });
+
+  Future<List<SavedFormulation>> list();
+
+  Future<void> delete(int id);
+
+  Future<void> addCustomFood(EditableFood food);
+
+  Future<List<EditableFood>> listCustomFoods();
+
+  Future<void> close();
+}
+
+class SavedFormulationRepository implements NutritionRepository {
   SavedFormulationRepository({
     required this.databasePath,
     DatabaseFactory? databaseFactory,
@@ -40,6 +59,7 @@ class SavedFormulationRepository {
   final DatabaseFactory _databaseFactory;
   Database? _database;
 
+  @override
   Future<int> save({
     required String name,
     required Map<String, Object?> payload,
@@ -54,6 +74,7 @@ class SavedFormulationRepository {
     });
   }
 
+  @override
   Future<List<SavedFormulation>> list() async {
     final database = await _open();
     final rows = await database.query(
@@ -63,6 +84,7 @@ class SavedFormulationRepository {
     return rows.map(_fromRow).toList(growable: false);
   }
 
+  @override
   Future<void> delete(int id) async {
     final database = await _open();
     await database.delete(
@@ -72,6 +94,35 @@ class SavedFormulationRepository {
     );
   }
 
+  @override
+  Future<void> addCustomFood(EditableFood food) async {
+    final database = await _open();
+    final values = food.toJson();
+    final key = values.remove('key');
+    await database.insert('custom_foods', {
+      'foodKey': key,
+      ...values,
+      'createdAt': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  @override
+  Future<List<EditableFood>> listCustomFoods() async {
+    final database = await _open();
+    final rows = await database.query(
+      'custom_foods',
+      orderBy: 'category COLLATE NOCASE, name COLLATE NOCASE',
+    );
+    return rows.map((row) {
+      final values = Map<String, Object?>.from(row)
+        ..['key'] = row['foodKey']
+        ..remove('foodKey')
+        ..remove('createdAt');
+      return EditableFood.fromJson(values);
+    }).toList(growable: false);
+  }
+
+  @override
   Future<void> close() async {
     final database = _database;
     _database = null;
@@ -89,7 +140,7 @@ class SavedFormulationRepository {
     final database = await _databaseFactory.openDatabase(
       databasePath,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onCreate: (database, version) async {
           await database.execute('''
 CREATE TABLE formulations (
@@ -104,11 +155,65 @@ CREATE TABLE formulations (
             'CREATE INDEX idx_formulations_updated_at '
             'ON formulations(updated_at DESC)',
           );
+          await _createCustomFoodsTable(database);
+        },
+        onUpgrade: (database, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await _createCustomFoodsTable(database);
+          }
         },
       ),
     );
     _database = database;
     return database;
+  }
+
+  Future<void> _createCustomFoodsTable(Database database) async {
+    const columns = <String>[
+      'price',
+      'dryMatterPct',
+      'dietPct',
+      'mixer1DailyKg',
+      'mixer2DailyKg',
+      'mixer3DailyKg',
+      'tdnPct',
+      'proteinPct',
+      'rumenProteinPct',
+      'fiberPct',
+      'effectiveFiberPct',
+      'etherExtractPct',
+      'calciumGKg',
+      'phosphorusGKg',
+      'potassiumGKg',
+      'sulfurGKg',
+      'sodiumGKg',
+      'magnesiumGKg',
+      'cobaltMgKg',
+      'copperMgKg',
+      'iodineMgKg',
+      'manganeseMgKg',
+      'seleniumMgKg',
+      'zincMgKg',
+      'chromiumMgKg',
+      'monensinMgKg',
+      'virginiamycinMgKg',
+      'salinomycinMgKg',
+      'starchPct',
+      'vitaminAUiKg',
+    ];
+    final valueColumns = columns.map((column) => '$column TEXT NOT NULL');
+    await database.execute('''
+CREATE TABLE custom_foods (
+  foodKey TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  ${valueColumns.join(',\n  ')},
+  createdAt TEXT NOT NULL
+)
+''');
+    await database.execute(
+      'CREATE INDEX idx_custom_foods_name ON custom_foods(name COLLATE NOCASE)',
+    );
   }
 
   SavedFormulation _fromRow(Map<String, Object?> row) {

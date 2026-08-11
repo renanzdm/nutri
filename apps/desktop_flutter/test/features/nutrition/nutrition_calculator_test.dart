@@ -99,6 +99,30 @@ void main() {
     expect(formulation.totalDietDryMatterPct, closeTo(1, 0.0000001));
   });
 
+  test('includes a custom food in formulation calculations', () {
+    final formulation = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'foodKeys': ['custom_test'],
+              'custom_testDietDryMatter': 1,
+              'custom_testDryMatter': .5,
+              'custom_testPrice': 2,
+              'custom_testTdn': .7,
+              'custom_testProtein': .2,
+            },
+          ),
+        )
+        .snapshot
+        .formulation;
+
+    expect(formulation.foodRows.single.foodKey, 'custom_test');
+    expect(formulation.totalDietDryMatterPct, 1);
+    expect(formulation['tdnPct'], closeTo(.7, 1e-12));
+    expect(formulation['proteinPct'], closeTo(.2, 1e-12));
+    expect(formulation.costPerDay, greaterThan(0));
+  });
+
   test('chains mixer 1 and mixer 2 into the third stage', () {
     final mixer = calculator
         .calculate(

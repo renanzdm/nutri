@@ -36,7 +36,7 @@ class NutritionCalculator {
       for (final row in formulation.foodRows)
         row.foodKey: row.originalMatterIntakeKgPerDay ?? 0,
     };
-    final allocations = foodKeys
+    final allocations = _foodKeys(parameters)
         .map(
           (key) => MixerFoodAllocation(
             foodKey: key,
@@ -292,7 +292,7 @@ class NutritionCalculator {
   ) {
     final parameters = input.parameters;
     final cmsKg = _numberFromMap(entrada, 'cmsKg') ?? 0;
-    final dietItems = foodKeys
+    final dietItems = _foodKeys(parameters)
         .map(
           (foodKey) => _DietItem(
             foodKey: foodKey,
@@ -651,6 +651,21 @@ class NutritionCalculator {
 
     return value / 1000 / cmsKg;
   }
+}
+
+List<String> _foodKeys(Map<String, Object?> parameters) {
+  final configuredKeys = parameters['foodKeys'];
+  if (configuredKeys is List) {
+    final keys = configuredKeys
+        .whereType<String>()
+        .where((key) => key.trim().isNotEmpty)
+        .toSet()
+        .toList(growable: false);
+    if (keys.isNotEmpty) {
+      return keys;
+    }
+  }
+  return foodKeys;
 }
 
 class _DietItem {

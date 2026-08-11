@@ -8,10 +8,12 @@ class _FoodsTab extends StatefulWidget {
   const _FoodsTab({
     required this.foods,
     required this.controllerFor,
+    required this.onAddFood,
   });
 
   final List<EditableFood> foods;
   final TextEditingController Function(String key) controllerFor;
+  final Future<void> Function() onAddFood;
 
   @override
   State<_FoodsTab> createState() => _FoodsTabState();
@@ -67,6 +69,11 @@ class _FoodsTabState extends State<_FoodsTab> {
             runSpacing: 12,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
+              FilledButton.icon(
+                onPressed: widget.onAddFood,
+                icon: const Icon(Icons.add),
+                label: const Text('Adicionar alimento'),
+              ),
               SizedBox(
                 width: 340,
                 child: TextField(
@@ -234,4 +241,191 @@ class _FoodsTabState extends State<_FoodsTab> {
   Widget _field(EditableFood food, String suffix) => _CompactNumberField(
         controller: widget.controllerFor('${food.key}$suffix'),
       );
+}
+
+class _NewFoodDialog extends StatefulWidget {
+  const _NewFoodDialog();
+
+  @override
+  State<_NewFoodDialog> createState() => _NewFoodDialogState();
+}
+
+class _NewFoodDialogState extends State<_NewFoodDialog> {
+  static const _fields = <(String, String)>[
+    ('price', 'Custo por kg de matéria original (R\$)'),
+    ('dryMatterPct', 'Matéria seca (%)'),
+    ('tdnPct', 'NDT (%)'),
+    ('proteinPct', 'Proteína bruta (%)'),
+    ('rumenProteinPct', 'PDR (% da PB)'),
+    ('fiberPct', 'FDN (%)'),
+    ('effectiveFiberPct', 'FDN efetiva (% da FDN)'),
+    ('etherExtractPct', 'Extrato etéreo (%)'),
+    ('starchPct', 'Amido (%)'),
+    ('calciumGKg', 'Cálcio (g/kg)'),
+    ('phosphorusGKg', 'Fósforo (g/kg)'),
+    ('potassiumGKg', 'Potássio (g/kg)'),
+    ('sulfurGKg', 'Enxofre (g/kg)'),
+    ('sodiumGKg', 'Sódio (g/kg)'),
+    ('magnesiumGKg', 'Magnésio (g/kg)'),
+    ('cobaltMgKg', 'Cobalto (mg/kg)'),
+    ('copperMgKg', 'Cobre (mg/kg)'),
+    ('iodineMgKg', 'Iodo (mg/kg)'),
+    ('manganeseMgKg', 'Manganês (mg/kg)'),
+    ('seleniumMgKg', 'Selênio (mg/kg)'),
+    ('zincMgKg', 'Zinco (mg/kg)'),
+    ('chromiumMgKg', 'Cromo (mg/kg)'),
+    ('monensinMgKg', 'Monensina (mg/kg)'),
+    ('virginiamycinMgKg', 'Virginiamicina (mg/kg)'),
+    ('salinomycinMgKg', 'Salinomicina (mg/kg)'),
+    ('vitaminAUiKg', 'Vitamina A (UI/kg)'),
+  ];
+
+  final _formKey = GlobalKey<FormState>();
+  final _nameController = TextEditingController();
+  final _categoryController = TextEditingController();
+  late final Map<String, TextEditingController> _controllers = {
+    for (final field in _fields) field.$1: TextEditingController(),
+  };
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _categoryController.dispose();
+    for (final controller in _controllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Adicionar alimento'),
+      content: SizedBox(
+        width: 900,
+        height: MediaQuery.sizeOf(context).height * .72,
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Identificação',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: _requiredField(
+                        controller: _nameController,
+                        label: 'Nome do alimento',
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _requiredField(
+                        controller: _categoryController,
+                        label: 'Grupo',
+                        hint: 'Ex.: Volumoso, Concentrado ou Mineral',
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 22),
+                Text(
+                  'Composição e preço',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                ),
+                const SizedBox(height: 12),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final columns = constraints.maxWidth >= 760 ? 3 : 2;
+                    final width =
+                        (constraints.maxWidth - (columns - 1) * 12) / columns;
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        for (final field in _fields)
+                          SizedBox(
+                            width: width,
+                            child: TextFormField(
+                              controller: _controllers[field.$1],
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                              inputFormatters: [
+                                FilteringTextInputFormatter.allow(
+                                  RegExp(r'[-0-9,.]'),
+                                ),
+                              ],
+                              decoration: InputDecoration(
+                                labelText: field.$2,
+                                hintText: '0',
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancelar'),
+        ),
+        FilledButton.icon(
+          onPressed: _submit,
+          icon: const Icon(Icons.save_outlined),
+          label: const Text('Adicionar'),
+        ),
+      ],
+    );
+  }
+
+  Widget _requiredField({
+    required TextEditingController controller,
+    required String label,
+    String? hint,
+  }) {
+    return TextFormField(
+      controller: controller,
+      maxLength: 80,
+      decoration: InputDecoration(labelText: label, hintText: hint),
+      validator: (value) =>
+          value == null || value.trim().isEmpty ? 'Campo obrigatório' : null,
+    );
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+    final values = <String, Object?>{
+      'key': 'custom_${DateTime.now().microsecondsSinceEpoch}',
+      'name': _nameController.text.trim(),
+      'category': _categoryController.text.trim(),
+      'dietPct': '',
+      'mixer1DailyKg': '',
+      'mixer2DailyKg': '',
+      'mixer3DailyKg': '',
+      for (final entry in _controllers.entries)
+        entry.key:
+            entry.value.text.trim().isEmpty ? '0' : entry.value.text.trim(),
+    };
+    Navigator.of(context).pop(EditableFood.fromJson(values));
+  }
 }

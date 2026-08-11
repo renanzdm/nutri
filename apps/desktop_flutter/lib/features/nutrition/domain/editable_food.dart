@@ -111,6 +111,42 @@ class EditableFood {
   final String salinomycinMgKg;
   final String starchPct;
   final String vitaminAUiKg;
+
+  Map<String, Object?> toJson() => {
+        'key': key,
+        'name': name,
+        'category': category,
+        'price': price,
+        'dryMatterPct': dryMatterPct,
+        'dietPct': dietPct,
+        'mixer1DailyKg': mixer1DailyKg,
+        'mixer2DailyKg': mixer2DailyKg,
+        'mixer3DailyKg': mixer3DailyKg,
+        'tdnPct': tdnPct,
+        'proteinPct': proteinPct,
+        'rumenProteinPct': rumenProteinPct,
+        'fiberPct': fiberPct,
+        'effectiveFiberPct': effectiveFiberPct,
+        'etherExtractPct': etherExtractPct,
+        'calciumGKg': calciumGKg,
+        'phosphorusGKg': phosphorusGKg,
+        'potassiumGKg': potassiumGKg,
+        'sulfurGKg': sulfurGKg,
+        'sodiumGKg': sodiumGKg,
+        'magnesiumGKg': magnesiumGKg,
+        'cobaltMgKg': cobaltMgKg,
+        'copperMgKg': copperMgKg,
+        'iodineMgKg': iodineMgKg,
+        'manganeseMgKg': manganeseMgKg,
+        'seleniumMgKg': seleniumMgKg,
+        'zincMgKg': zincMgKg,
+        'chromiumMgKg': chromiumMgKg,
+        'monensinMgKg': monensinMgKg,
+        'virginiamycinMgKg': virginiamycinMgKg,
+        'salinomycinMgKg': salinomycinMgKg,
+        'starchPct': starchPct,
+        'vitaminAUiKg': vitaminAUiKg,
+      };
 }
 
 const percentCompositionSuffixes = [
