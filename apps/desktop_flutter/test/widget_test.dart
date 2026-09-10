@@ -16,7 +16,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Nutricao de vacas e bois'), findsOneWidget);
+    expect(find.text('Nutrição de vacas e bois'), findsOneWidget);
     expect(find.text('Mercado e custo'), findsOneWidget);
   });
 }

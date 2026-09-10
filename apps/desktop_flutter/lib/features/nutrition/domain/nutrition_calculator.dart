@@ -10,7 +10,7 @@ class NutritionCalculator {
   NutritionCalculationResult calculate(NutritionInputs input) {
     final entrada = _calculateEntrada(input);
     final pbmic = _calculatePbmic(entrada);
-    final formulation = _calculateFormulation(input, entrada);
+    final formulation = _calculateFormulation(input, entrada, pbmic);
     final mixer = _calculateMixer(input, formulation);
     final rentability = _calculateRentability(input, formulation);
 
@@ -164,7 +164,14 @@ class NutritionCalculator {
     final consumptionAdjustment = input.consumptionAdjustmentPct ?? 0;
     final isConfinement =
         input.productionSystem == NutritionProductionSystem.confinement;
-    final breedFactor = input.breed == NutritionBreed.cruzado ? 1.03 : 1.0;
+    final isDairyCross = input.breed == NutritionBreed.cruzado &&
+        input.purpose == NutritionPurpose.leite;
+    // Corte preserves the historical crossed-animal coefficients. The dairy
+    // profile increases intake and nutrient requirements for the same animal.
+    final breedFactor = input.breed == NutritionBreed.cruzado
+        ? (isDairyCross ? 1.08 : 1.03)
+        : 1.0;
+    final purposeFactor = isDairyCross ? 1.08 : 1.0;
     final categoryFactor = switch (input.category) {
       NutritionCategory.female => 0.94,
       NutritionCategory.castratedMale => 0.97,
@@ -175,10 +182,15 @@ class NutritionCalculator {
             0.07765 * math.pow(averageWeightKg, 0.75) +
             4.0415 * dailyGainKg -
             0.8973 * dailyGainKg * dailyGainKg
-        : -0.6273 +
-            0.06453 * math.pow(averageWeightKg, 0.75) +
-            3.871 * dailyGainKg -
-            0.614 * dailyGainKg * dailyGainKg;
+        : input.purpose == NutritionPurpose.leite
+            ? -2.8836 +
+                0.08435 * math.pow(averageWeightKg, 0.75) +
+                4.5145 * dailyGainKg -
+                0.9631 * dailyGainKg * dailyGainKg
+            : -0.6273 +
+                0.06453 * math.pow(averageWeightKg, 0.75) +
+                3.871 * dailyGainKg -
+                0.614 * dailyGainKg * dailyGainKg;
     final cmsKg = math.max(
       baseDryMatterIntakeKg * (1 + consumptionAdjustment),
       0,
@@ -206,16 +218,18 @@ class NutritionCalculator {
     final pbG = (averageWeightKg * 1.1 +
             dailyGainKg * 420 +
             (isConfinement ? 80 : 40)) *
+        purposeFactor *
         categoryFactor;
-    final pdrPct = isConfinement ? 0.62 : 0.66;
+    final pdrPct = isDairyCross ? 0.68 : (isConfinement ? 0.62 : 0.66);
     final pdrG = pbG * pdrPct;
     final pbmicG = ndtKg * 120;
     const efMic = 0.64;
     final pndrG = math.max(pbG - pdrG, 0);
     final pndrPct = pbG > 0 ? pndrG / pbG : 0.0;
-    final pmG = pbG * 0.72;
-    final pmmG = averageWeightKg * 0.42;
-    final pmgG = math.max(pmG - pmmG, 0);
+    final metabolizableProtein = _spreadsheetMetabolizableProtein(input);
+    final pmG = metabolizableProtein.total;
+    final pmmG = metabolizableProtein.maintenance;
+    final pmgG = metabolizableProtein.gain;
     final plgG = pmgG * 0.45;
     final kPct = dailyGainKg > 0 ? pmgG / (dailyGainKg * 1000) : 0.0;
 
@@ -251,12 +265,12 @@ class NutritionCalculator {
       'pmgG': pmgG,
       'plgG': plgG,
       'kPct': kPct,
-      'caG': 0.032 * averageWeightKg + 12 * dailyGainKg,
-      'pG': 0.018 * averageWeightKg + 7 * dailyGainKg,
-      'mgG': 0.004 * averageWeightKg + 1.5 * dailyGainKg,
-      'kG': 0.06 * averageWeightKg + 2 * dailyGainKg,
-      'naG': 0.015 * averageWeightKg + 1 * dailyGainKg,
-      'sG': 0.012 * averageWeightKg + 0.8 * dailyGainKg,
+      'caG': (0.032 * averageWeightKg + 12 * dailyGainKg) * purposeFactor,
+      'pG': (0.018 * averageWeightKg + 7 * dailyGainKg) * purposeFactor,
+      'mgG': (0.004 * averageWeightKg + 1.5 * dailyGainKg) * purposeFactor,
+      'kG': (0.06 * averageWeightKg + 2 * dailyGainKg) * purposeFactor,
+      'naG': (0.015 * averageWeightKg + 1 * dailyGainKg) * purposeFactor,
+      'sG': (0.012 * averageWeightKg + 0.8 * dailyGainKg) * purposeFactor,
       'coMg': cmsKg * 0.1,
       'cuMg': cmsKg * 10,
       'feMg': cmsKg * 50,
@@ -265,6 +279,65 @@ class NutritionCalculator {
       'seMg': cmsKg * 0.1,
       'znMg': cmsKg * 30,
     };
+  }
+
+  ({double total, double maintenance, double gain})
+      _spreadsheetMetabolizableProtein(NutritionInputs input) {
+    final averageWeightKg = (input.initialWeightKg + input.finalWeightKg) / 2;
+    final gpcvzKg = 0.963 * math.pow(input.dailyGainKg, 1.0151);
+    final zebuino = input.breed == NutritionBreed.zebuino;
+    final confinement =
+        input.productionSystem == NutritionProductionSystem.confinement;
+    final pcjKg = zebuino
+        ? 0.88 * math.pow(averageWeightKg, 1.0175)
+        : 0.9664 * math.pow(averageWeightKg, 1.0017);
+    final pcvzKg = zebuino
+        ? switch (input.category) {
+            NutritionCategory.maleNotCastrated =>
+              0.8126 * math.pow(pcjKg, 1.0134),
+            NutritionCategory.castratedMale => 0.6241 * math.pow(pcjKg, 1.0608),
+            NutritionCategory.female => 0.611 * math.pow(pcjKg, 1.0667),
+          }
+        : switch (input.category) {
+            NutritionCategory.maleNotCastrated =>
+              0.7248 * math.pow(pcjKg, 1.0314),
+            NutritionCategory.castratedMale => 0.6586 * math.pow(pcjKg, 1.0499),
+            NutritionCategory.female => 0.6314 * math.pow(pcjKg, 1.0602),
+          };
+    final pcvzEquivalentKg = zebuino
+        ? pcvzKg
+        : pcvzKg /
+            switch (input.category) {
+              NutritionCategory.maleNotCastrated => 560 / 517,
+              NutritionCategory.castratedMale => 482 / 517,
+              NutritionCategory.female => 417 / 517,
+            };
+    final liquidGainMcal = (confinement ? 0.061 : 0.052) *
+        math.pow(pcvzEquivalentKg, 0.75) *
+        math.pow(gpcvzKg, 1.062);
+    final liquidGainForProtein = liquidGainMcal;
+    final gainEfficiencyDenominator =
+        input.category == NutritionCategory.maleNotCastrated
+            ? (confinement ? 210.09 : 181.43)
+            : confinement
+                ? 180.0
+                : 181.43;
+    final gainEfficiencyAdjustment =
+        input.category == NutritionCategory.maleNotCastrated
+            ? (confinement ? 10.01 : 2.88)
+            : (confinement ? 10.0 : 3.0);
+    final liquidGainProtein = gainEfficiencyDenominator * gpcvzKg -
+        gainEfficiencyAdjustment * liquidGainForProtein;
+    final maintenanceProtein =
+        (confinement ? 3.6 : 3.9) * math.pow(pcjKg, 0.75);
+    final gainProtein = liquidGainProtein /
+        (pcjKg <= 340 ? 84.665 - 0.1179 * pcvzEquivalentKg : 47.4) *
+        100;
+    return (
+      total: maintenanceProtein + gainProtein,
+      maintenance: maintenanceProtein,
+      gain: gainProtein,
+    );
   }
 
   PbmicSnapshot _calculatePbmic(Map<String, Object?> entrada) {
@@ -289,6 +362,7 @@ class NutritionCalculator {
   FormulationSnapshot _calculateFormulation(
     NutritionInputs input,
     Map<String, Object?> entrada,
+    PbmicSnapshot pbmic,
   ) {
     final parameters = input.parameters;
     final cmsKg = _numberFromMap(entrada, 'cmsKg') ?? 0;
@@ -329,9 +403,16 @@ class NutritionCalculator {
     final costPerKgDryMatter = formulatedDryMatterIntakeKg > 0
         ? costPerDay / formulatedDryMatterIntakeKg
         : null;
+    final metabolizableEnergyMcal =
+        _spreadsheetMetabolizableEnergy(input, cmsKg);
+    final targetDigestibleEnergyMcal = cmsKg > 0
+        ? (((metabolizableEnergyMcal / cmsKg) + 0.3032) / 0.9455) * cmsKg
+        : 0;
+    final targetNdtKg = targetDigestibleEnergyMcal / 4.4;
     final dietDryMatterPct = originalMatterIntakeKg > 0
         ? formulatedDryMatterIntakeKg / originalMatterIntakeKg
         : null;
+    final mineralReferences = _spreadsheetMineralReferences(input, cmsKg);
     double? nutrient(String suffix) {
       if (suffix == 'RumenProtein') {
         return _weightedDietProduct(
@@ -391,22 +472,19 @@ class NutritionCalculator {
           input.initialWeightKg > 0 && input.finalWeightKg > 0
               ? cmsKg / ((input.initialWeightKg + input.finalWeightKg) / 2)
               : null,
-      'targetTdnPct':
-          cmsKg > 0 ? (_numberFromMap(entrada, 'ndtKg') ?? 0) / cmsKg : null,
-      'targetProteinPct': cmsKg > 0
-          ? ((_numberFromMap(entrada, 'pbG') ?? 0) / 1000) / cmsKg
-          : null,
-      'adaptationProteinPct': 0.12,
-      'targetRumenProteinPct': cmsKg > 0
-          ? ((_numberFromMap(entrada, 'pdrG') ?? 0) / 1000) / cmsKg
-          : null,
-      'adaptationRumenProteinPct': 0.08,
-      'targetCalciumPct': _gRequirementToDietPct(entrada['caG'], cmsKg),
-      'targetPhosphorusPct': _gRequirementToDietPct(entrada['pG'], cmsKg),
-      'targetPotassiumPct': _gRequirementToDietPct(entrada['kG'], cmsKg),
-      'targetSulfurPct': _gRequirementToDietPct(entrada['sG'], cmsKg),
-      'targetSodiumPct': _gRequirementToDietPct(entrada['naG'], cmsKg),
-      'targetMagnesiumPct': _gRequirementToDietPct(entrada['mgG'], cmsKg),
+      'targetTdnPct': cmsKg > 0 ? targetNdtKg / cmsKg : null,
+      'targetProteinPct': cmsKg > 0 ? (pbmic.a100Kg ?? 0) / cmsKg : null,
+      'adaptationProteinPct':
+          cmsKg > 0 ? ((pbmic.a100Kg ?? 0) / cmsKg) * 1.08 : null,
+      'targetRumenProteinPct': cmsKg > 0 ? (nutrient('Tdn') ?? 0) * 0.12 : null,
+      'adaptationRumenProteinPct':
+          cmsKg > 0 ? (nutrient('Tdn') ?? 0) * 0.12 : null,
+      'targetCalciumPct': _spreadsheetCalciumReference(input, cmsKg),
+      'targetPhosphorusPct': mineralReferences['phosphorus'],
+      'targetPotassiumPct': mineralReferences['potassium'],
+      'targetSulfurPct': mineralReferences['sulfur'],
+      'targetSodiumPct': mineralReferences['sodium'],
+      'targetMagnesiumPct': mineralReferences['magnesium'],
     };
     final foodRows = dietItems.map((item) {
       final dryMatterIntakeKgPerDay = cmsKg * item.dietDryMatter;
@@ -634,6 +712,174 @@ class NutritionCalculator {
     return parsed != null && parsed.isFinite ? parsed : 0;
   }
 
+  double _spreadsheetMetabolizableEnergy(
+    NutritionInputs input,
+    double cmsKg,
+  ) {
+    if (cmsKg <= 0) return 0;
+    final averageWeightKg = (input.initialWeightKg + input.finalWeightKg) / 2;
+    final gpcvzKg = 0.963 * math.pow(input.dailyGainKg, 1.0151);
+    final zebuino = input.breed == NutritionBreed.zebuino;
+    final confinement =
+        input.productionSystem == NutritionProductionSystem.confinement;
+    final pcjKg = zebuino
+        ? 0.88 * math.pow(averageWeightKg, 1.0175)
+        : 0.9664 * math.pow(averageWeightKg, 1.0017);
+    final pcvzConfinementKg = zebuino
+        ? switch (input.category) {
+            NutritionCategory.maleNotCastrated =>
+              0.8126 * math.pow(pcjKg, 1.0134),
+            NutritionCategory.castratedMale => 0.6241 * math.pow(pcjKg, 1.0608),
+            NutritionCategory.female => 0.611 * math.pow(pcjKg, 1.0667),
+          }
+        : switch (input.category) {
+            NutritionCategory.maleNotCastrated =>
+              0.7248 * math.pow(pcjKg, 1.0314),
+            NutritionCategory.castratedMale => 0.6586 * math.pow(pcjKg, 1.0499),
+            NutritionCategory.female => 0.6314 * math.pow(pcjKg, 1.0602),
+          };
+    final pcvzEqKg = zebuino
+        ? switch (input.category) {
+            NutritionCategory.maleNotCastrated => pcvzConfinementKg,
+            NutritionCategory.castratedMale => pcvzConfinementKg / 433 * 517,
+            NutritionCategory.female => pcvzConfinementKg / 402 * 517,
+          }
+        : pcvzConfinementKg /
+            (input.purpose == NutritionPurpose.leite
+                ? switch (input.category) {
+                    NutritionCategory.maleNotCastrated => 616 / 517,
+                    NutritionCategory.castratedMale => 532 / 517,
+                    NutritionCategory.female => 493 / 517,
+                  }
+                : switch (input.category) {
+                    NutritionCategory.maleNotCastrated => 560 / 517,
+                    NutritionCategory.castratedMale => 482 / 517,
+                    NutritionCategory.female => 417 / 517,
+                  });
+    final liquidGainMcal = (confinement ? 0.061 : 0.052) *
+        math.pow(pcvzEqKg, 0.75) *
+        math.pow(gpcvzKg, confinement ? 1.035 : 1.062);
+    final gainEfficiency =
+        0.327 / (0.539 + 1.14 * math.pow(liquidGainMcal / gpcvzKg, -1.137));
+
+    // Entrada!G94 uses the gain efficiency of the selected breed/purpose.
+    final pastureKm = (0.513 + 0.173 * gainEfficiency + 0.1 * gpcvzKg) * 0.92;
+
+    final maintenanceEfficiency = confinement
+        ? 0.513 +
+            0.173 * gainEfficiency +
+            (zebuino
+                    ? 0.1
+                    : input.purpose == NutritionPurpose.leite
+                        ? 0.01
+                        : 0.073) *
+                gpcvzKg
+        : pastureKm;
+    final liquidMaintenanceMcal = 0.075 * math.pow(pcvzConfinementKg, 0.75);
+    return liquidMaintenanceMcal / maintenanceEfficiency +
+        liquidGainMcal / gainEfficiency;
+  }
+
+  double? _spreadsheetCalciumReference(
+    NutritionInputs input,
+    double cmsKg,
+  ) {
+    if (cmsKg <= 0) return null;
+    final averageWeightKg = (input.initialWeightKg + input.finalWeightKg) / 2;
+    final gpcvzKg = 0.963 * math.pow(input.dailyGainKg, 1.0151);
+    final zebuino = input.breed == NutritionBreed.zebuino;
+    final confinement =
+        input.productionSystem == NutritionProductionSystem.confinement;
+    final pcvzForCalciumKg = confinement
+        ? 0.895 * (0.96 * averageWeightKg)
+        : 0.863 * (0.96 * averageWeightKg);
+    final pcvzEquivalentKg =
+        zebuino ? pcvzForCalciumKg / 430 * 440 : pcvzForCalciumKg / 455 * 440;
+    final gainCalciumG = gpcvzKg *
+        (zebuino
+            ? 147 * math.pow(pcvzEquivalentKg, -0.5)
+            : 66 * math.pow(pcvzEquivalentKg, -0.32)) /
+        0.568;
+    final maintenanceCalciumG = (11.7 * averageWeightKg / 1000) / 0.568;
+    final entradaCalciumG = maintenanceCalciumG + gainCalciumG;
+
+    // Formulação!AJ17 is in percentage points; the application stores
+    // percentages internally as fractions.
+    return (entradaCalciumG * cmsKg / 1000) / 100;
+  }
+
+  Map<String, double?> _spreadsheetMineralReferences(
+    NutritionInputs input,
+    double cmsKg,
+  ) {
+    if (cmsKg <= 0) {
+      return {
+        'phosphorus': null,
+        'potassium': null,
+        'sulfur': null,
+        'sodium': null,
+        'magnesium': null,
+      };
+    }
+    final averageWeightKg = (input.initialWeightKg + input.finalWeightKg) / 2;
+    final requirementGpcvzKg = 0.963 * math.pow(input.dailyGainKg, 1.0151);
+    final zebuino = input.breed == NutritionBreed.zebuino;
+    final confinement =
+        input.productionSystem == NutritionProductionSystem.confinement;
+    final pcjKg = 0.96 * averageWeightKg;
+    final pcvzKg = (confinement ? 0.895 : 0.863) * pcjKg;
+    final nutrientPcjKg = zebuino
+        ? 0.88 * math.pow(averageWeightKg, 1.0175)
+        : 0.9664 * math.pow(averageWeightKg, 1.0017);
+    final nutrientPcvzKg = zebuino ? 0.8507 * nutrientPcjKg : pcvzKg;
+
+    final phosphorusGainG = requirementGpcvzKg *
+        (zebuino
+            ? 38.6 * math.pow(nutrientPcvzKg, -0.36)
+            : 25.4 * math.pow(nutrientPcvzKg, -0.25)) /
+        0.678;
+    final phosphorusMaintenanceG = (13.5 * averageWeightKg / 1000) / 0.678;
+    final phosphorusTotalG = phosphorusGainG + phosphorusMaintenanceG;
+
+    final magnesiumGainG = requirementGpcvzKg *
+        (zebuino
+            ? 0.3466 * math.pow(nutrientPcvzKg, 0.0113)
+            : 1.0597 * math.pow(nutrientPcvzKg, -0.2386)) /
+        0.355;
+    final magnesiumMaintenanceG = (5.9 * averageWeightKg / 1000) / 0.355;
+    final magnesiumTotalG = magnesiumGainG + magnesiumMaintenanceG;
+
+    final sodiumGainG = requirementGpcvzKg *
+        (zebuino
+            ? 5.594 * math.pow(nutrientPcvzKg, -0.2998)
+            : 1.977 * math.pow(nutrientPcvzKg, -0.058)) /
+        0.371;
+    final sodiumMaintenanceG = (6.3 * averageWeightKg / 1000) / 0.371;
+    final sodiumTotalG = sodiumGainG + sodiumMaintenanceG;
+
+    final potassiumGainG = requirementGpcvzKg *
+        (zebuino
+            ? 0.9463 * math.pow(nutrientPcvzKg, 0.1216)
+            : 0.3418 * math.pow(nutrientPcvzKg, 0.32)) /
+        0.484;
+    final potassiumMaintenanceG = (23.5 * averageWeightKg / 1000) / 0.484;
+    final potassiumTotalG = potassiumGainG + potassiumMaintenanceG;
+
+    final sulfurTotalG = ((10.4 * averageWeightKg / 1000) +
+            (requirementGpcvzKg * (0.03 * math.pow(nutrientPcvzKg, 0.89)))) /
+        0.773;
+
+    // Formulação!AJ17:AJ22 are percentage points; internal values are
+    // fractions of dry matter.
+    return {
+      'phosphorus': (phosphorusTotalG * cmsKg / 1000) / 100,
+      'potassium': (potassiumTotalG * cmsKg / 1000 * 2) / 100,
+      'sulfur': (sulfurTotalG * cmsKg / 1000) / 100,
+      'sodium': (sodiumTotalG * cmsKg / 1000) / 100,
+      'magnesium': (magnesiumTotalG * cmsKg / 1000) / 100,
+    };
+  }
+
   double? _numberFromMap(Map<String, Object?> values, String key) {
     final value = values[key];
 
@@ -642,14 +888,6 @@ class NutritionCalculator {
 
   double? _gPerKgToPct(double? value) {
     return value == null ? null : value / 1000;
-  }
-
-  double? _gRequirementToDietPct(Object? value, double cmsKg) {
-    if (value is! num || cmsKg <= 0) {
-      return null;
-    }
-
-    return value / 1000 / cmsKg;
   }
 }
 

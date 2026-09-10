@@ -20,8 +20,41 @@ void main() {
       result.snapshot.entrada['ndtKg'],
       closeTo(7.2737972399, 0.0000001),
     );
-    expect(result.snapshot.pbmic.a100Kg, closeTo(1.2490049469, 0.0000001));
-    expect(result.snapshot.pbmic.b100G, closeTo(822.5247343863, 0.0000001));
+    expect(result.snapshot.pbmic.a100Kg, closeTo(1.2024946635, 0.0000001));
+    expect(result.snapshot.pbmic.b100G, closeTo(808.3442140907, 0.0000001));
+  });
+
+  test('changes the complete crossed-animal scenario for dairy purpose', () {
+    final cut = calculator.calculate(_referenceInput()).snapshot;
+    final dairy = calculator
+        .calculate(
+          NutritionInputs(
+            breed: NutritionBreed.cruzado,
+            purpose: NutritionPurpose.leite,
+            category: NutritionCategory.maleNotCastrated,
+            productionSystem: NutritionProductionSystem.confinement,
+            initialWeightKg: 400,
+            finalWeightKg: 500,
+            dailyGainKg: 1.5,
+            carcassYieldPct: 54,
+            boiMagroPrice: 250,
+            boiGordoPrice: 300,
+            operationalCostPerDay: 3.5,
+            parameters: _referenceInput().parameters,
+          ),
+        )
+        .snapshot;
+
+    expect(dairy.entrada['cmsKg'], lessThan(cut.entrada['cmsKg'] as num));
+    expect(dairy.entrada['pbG'], greaterThan(cut.entrada['pbG'] as num));
+    expect(
+      dairy.formulation.dryMatterIntakeKg,
+      lessThan(cut.formulation.dryMatterIntakeKg as num),
+    );
+    expect(
+      dairy.rentability['custoAlimentar'],
+      lessThan(cut.rentability['custoAlimentar'] as num),
+    );
   });
 
   test('calculates formulation from local food parameters', () {
@@ -46,6 +79,28 @@ void main() {
     );
     expect(cornSilageRow['tdnPct'], closeTo(0.26, 0.0000001));
     expect(cornSilageRow['calciumGKg'], closeTo(1.28, 0.0000001));
+  });
+
+  test('calculates PDR and effective fiber for each formulation food', () {
+    final formulation = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'cornSilageProtein': 0.2,
+              'cornSilageRumenProtein': 0.5,
+              'cornSilageFiber': 0.4,
+              'cornSilageEffectiveFiber': 0.75,
+            },
+          ),
+        )
+        .snapshot
+        .formulation;
+    final row = formulation.foodRows.firstWhere(
+      (food) => food.foodKey == 'cornSilage',
+    );
+
+    expect(row['rumenProteinPct'], closeTo(0.04, 1e-12));
+    expect(row['effectiveFiberPct'], closeTo(0.12, 1e-12));
   });
 
   test('calculates rentability without any API dependency', () {
@@ -189,8 +244,26 @@ void main() {
     expect(formulation.costPerKgDryMatter, closeTo(1.0513462891, 1e-9));
     expect(formulation.dietDryMatterPct, closeTo(0.6067251844, 1e-9));
     expect(formulation['tdnPct'], closeTo(0.6304, 1e-12));
+    expect(formulation['targetTdnPct'], closeTo(0.6278084271, 1e-9));
     expect(formulation['proteinPct'], closeTo(0.14, 1e-12));
     expect(formulation['rumenProteinPct'], closeTo(0.11123536, 1e-12));
+    expect(
+      formulation['rumenProteinToTdnRatio'],
+      closeTo(0.1764520304568528, 1e-12),
+    );
+    expect(formulation['targetRumenProteinPct'], closeTo(0.075648, 1e-12));
+    expect(
+      formulation['adaptationRumenProteinPct'],
+      closeTo(0.075648, 1e-12),
+    );
+    expect(
+      formulation['targetProteinPct'],
+      closeTo(0.1156853325, 1e-9),
+    );
+    expect(
+      formulation['adaptationProteinPct'],
+      closeTo(0.1249401591, 1e-9),
+    );
     expect(formulation['fiberPct'], closeTo(0.36552, 1e-12));
     expect(formulation['effectiveFiberPct'], closeTo(0.2836224, 1e-12));
     expect(formulation['etherExtractPct'], closeTo(0.02876, 1e-12));

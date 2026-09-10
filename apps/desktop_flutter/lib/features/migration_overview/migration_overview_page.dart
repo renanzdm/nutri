@@ -21,7 +21,7 @@ class MigrationOverviewPage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'Fundacao Flutter criada para operar offline, com licenca por maquina.',
+            'Fundação Flutter criada para operar off-line, com licença por máquina.',
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: 24),
@@ -47,7 +47,7 @@ class MigrationOverviewPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 28),
-          const _SectionTitle('Fases em execucao'),
+          const _SectionTitle('Fases em execução'),
           const SizedBox(height: 12),
           const _MigrationPhase(
             title: 'Fase 0 - Escopo offline',
@@ -56,21 +56,21 @@ class MigrationOverviewPage extends StatelessWidget {
             done: true,
           ),
           const _MigrationPhase(
-            title: 'Fase 1 - Fundacao Flutter Desktop',
+            title: 'Fase 1 - Fundação Flutter Desktop',
             description:
-                'App shell, tema, configuracao local e formatadores estao preparados.',
+                'App shell, tema, configuração local e formatadores estão preparados.',
             done: true,
           ),
           const _MigrationPhase(
             title: 'Fase 2 - Licenciamento offline',
             description:
-                'Licenca assinada e vinculada ao fingerprint da maquina.',
+                'Licença assinada e vinculada ao fingerprint da máquina.',
             done: true,
           ),
           const _MigrationPhase(
             title: 'Fase 3 - Motor nutricional local',
             description:
-                'Proxima etapa: portar calculos e telas para execucao 100% local.',
+                'Próxima etapa: portar cálculos e telas para execução 100% local.',
           ),
         ],
       ),

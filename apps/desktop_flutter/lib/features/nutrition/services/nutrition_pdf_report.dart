@@ -65,6 +65,8 @@ class NutritionPdfReport {
           _sectionTitle('Dados do lote'),
           _summaryGrid([
             ('Raça', _breedLabel(inputs.breed)),
+            if (inputs.breed == NutritionBreed.cruzado)
+              ('Aptidão', _purposeLabel(inputs.purpose)),
             ('Categoria', _categoryLabel(inputs.category)),
             ('Sistema', _systemLabel(inputs.productionSystem)),
             ('Peso inicial', _measure(inputs.initialWeightKg, 'kg')),
@@ -325,9 +327,9 @@ class NutritionPdfReport {
       ('FDN', 'fiberPct', '%', 100.0),
       ('FDN efetiva', 'effectiveFiberPct', '%', 100.0),
       ('Extrato etéreo', 'etherExtractPct', '%', 100.0),
-      ('Cálcio', 'calciumPct', '%', 100.0),
-      ('Fósforo', 'phosphorusPct', '%', 100.0),
-      ('Sódio', 'sodiumPct', '%', 100.0),
+      ('Cálcio (Ca)', 'calciumPct', '%', 100.0),
+      ('Fósforo (P)', 'phosphorusPct', '%', 100.0),
+      ('Sódio (Na)', 'sodiumPct', '%', 100.0),
       ('Amido', 'starchPct', '%', 100.0),
       ('Monensina', 'monensinPpm', 'ppm', 1.0),
       ('Vitamina A', 'vitaminAUiKg', 'UI/kg', 1.0),
@@ -403,6 +405,11 @@ class NutritionPdfReport {
         NutritionCategory.maleNotCastrated => 'Macho não castrado',
         NutritionCategory.castratedMale => 'Macho castrado',
         NutritionCategory.female => 'Fêmea',
+      };
+
+  static String _purposeLabel(NutritionPurpose value) => switch (value) {
+        NutritionPurpose.corte => 'Corte',
+        NutritionPurpose.leite => 'Leite',
       };
 
   static String _systemLabel(NutritionProductionSystem value) =>

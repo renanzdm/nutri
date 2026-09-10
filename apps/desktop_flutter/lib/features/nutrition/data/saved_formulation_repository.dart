@@ -27,6 +27,12 @@ abstract interface class NutritionRepository {
     required Map<String, Object?> payload,
   });
 
+  Future<void> update({
+    required int id,
+    required String name,
+    required Map<String, Object?> payload,
+  });
+
   Future<List<SavedFormulation>> list();
 
   Future<void> delete(int id);
@@ -85,6 +91,25 @@ class SavedFormulationRepository implements NutritionRepository {
   }
 
   @override
+  Future<void> update({
+    required int id,
+    required String name,
+    required Map<String, Object?> payload,
+  }) async {
+    final database = await _open();
+    await database.update(
+      'formulations',
+      {
+        'name': name.trim(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'payload_json': jsonEncode(payload),
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  @override
   Future<void> delete(int id) async {
     final database = await _open();
     await database.delete(
@@ -97,7 +122,7 @@ class SavedFormulationRepository implements NutritionRepository {
   @override
   Future<void> addCustomFood(EditableFood food) async {
     final database = await _open();
-    final values = food.toJson();
+    final values = food.toJson()..remove('customValues');
     final key = values.remove('key');
     await database.insert('custom_foods', {
       'foodKey': key,
@@ -219,7 +244,7 @@ CREATE TABLE custom_foods (
   SavedFormulation _fromRow(Map<String, Object?> row) {
     final decoded = jsonDecode(row['payload_json']! as String);
     if (decoded is! Map<String, dynamic>) {
-      throw const FormatException('Dados da formulacao salvos sao invalidos.');
+      throw const FormatException('Dados da formulação salvos são inválidos.');
     }
     return SavedFormulation(
       id: row['id']! as int,

@@ -14,12 +14,12 @@ class OfflineLicensePage extends StatelessWidget {
         padding: const EdgeInsets.all(24),
         children: [
           Text(
-            'Licenca offline',
+            'Licença off-line',
             style: Theme.of(context).textTheme.headlineMedium,
           ),
           const SizedBox(height: 8),
           Text(
-            'Este computador gera uma identidade local. A licenca emitida para esse fingerprint nao valida em outra maquina.',
+            'Este computador gera uma identidade local. A licença emitida para esse fingerprint não é válida em outra máquina.',
             style: Theme.of(context).textTheme.bodyLarge,
           ),
           const SizedBox(height: 24),
@@ -30,7 +30,7 @@ class OfflineLicensePage extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Fingerprint desta maquina',
+                    'Fingerprint desta máquina',
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
@@ -50,7 +50,7 @@ class OfflineLicensePage extends StatelessWidget {
             child: Padding(
               padding: EdgeInsets.all(16),
               child: Text(
-                'Proxima etapa: instalar/importar arquivo de licenca assinado e liberar o modulo nutricional quando a validacao local passar.',
+                'Próxima etapa: instalar/importar o arquivo de licença assinado e liberar o módulo nutricional quando a validação local passar.',
               ),
             ),
           ),

@@ -3,6 +3,11 @@ enum NutritionBreed {
   cruzado;
 }
 
+enum NutritionPurpose {
+  corte,
+  leite;
+}
+
 enum NutritionCategory {
   maleNotCastrated,
   castratedMale,
@@ -17,6 +22,7 @@ enum NutritionProductionSystem {
 class NutritionInputs {
   const NutritionInputs({
     required this.breed,
+    this.purpose = NutritionPurpose.corte,
     required this.category,
     required this.productionSystem,
     required this.initialWeightKg,
@@ -31,6 +37,7 @@ class NutritionInputs {
   });
 
   final NutritionBreed breed;
+  final NutritionPurpose purpose;
   final NutritionCategory category;
   final NutritionProductionSystem productionSystem;
   final double initialWeightKg;

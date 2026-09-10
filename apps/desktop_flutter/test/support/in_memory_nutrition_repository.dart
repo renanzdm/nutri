@@ -43,4 +43,23 @@ class InMemoryNutritionRepository implements NutritionRepository {
     );
     return id;
   }
+
+  @override
+  Future<void> update({
+    required int id,
+    required String name,
+    required Map<String, Object?> payload,
+  }) async {
+    final index =
+        _formulations.indexWhere((formulation) => formulation.id == id);
+    if (index < 0) return;
+    final current = _formulations[index];
+    _formulations[index] = SavedFormulation(
+      id: id,
+      name: name,
+      createdAt: current.createdAt,
+      updatedAt: DateTime.now(),
+      payload: payload,
+    );
+  }
 }

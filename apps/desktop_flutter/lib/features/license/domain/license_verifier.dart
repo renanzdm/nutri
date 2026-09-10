@@ -28,7 +28,7 @@ class LicenseVerifier {
       );
     } on Object {
       return const LicenseValidationResult.invalid(
-        'Licenca corrompida ou chave publica invalida.',
+        'Licença corrompida ou chave pública inválida.',
       );
     }
   }
@@ -43,7 +43,7 @@ class LicenseVerifier {
 
     if (parts.length != 2) {
       return const LicenseValidationResult.invalid(
-          'Formato de licenca invalido.');
+          'Formato de licença inválido.');
     }
 
     final payloadBytes = _decodeBase64Url(parts[0]);
@@ -59,7 +59,7 @@ class LicenseVerifier {
 
     if (!isSigned) {
       return const LicenseValidationResult.invalid(
-        'Assinatura da licenca invalida.',
+        'Assinatura da licença inválida.',
       );
     }
 
@@ -67,7 +67,7 @@ class LicenseVerifier {
 
     if (payload is! Map<String, dynamic>) {
       return const LicenseValidationResult.invalid(
-        'Conteudo da licenca invalido.',
+        'Conteúdo da licença inválido.',
       );
     }
 
@@ -75,18 +75,18 @@ class LicenseVerifier {
 
     if (license.machineFingerprint != currentFingerprint) {
       return const LicenseValidationResult.invalid(
-        'Licenca emitida para outro computador.',
+        'Licença emitida para outro computador.',
       );
     }
 
     if (license.isExpired(now ?? DateTime.now())) {
-      return const LicenseValidationResult.invalid('Licenca expirada.');
+      return const LicenseValidationResult.invalid('Licença expirada.');
     }
 
     for (final feature in requiredFeatures) {
       if (!license.features.contains(feature)) {
         return LicenseValidationResult.invalid(
-          'A licenca nao libera o modulo $feature.',
+          'A licença não libera o módulo $feature.',
         );
       }
     }

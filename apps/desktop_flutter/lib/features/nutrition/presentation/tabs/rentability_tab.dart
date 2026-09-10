@@ -37,33 +37,33 @@ extension _RentabilityTabBuilder on _NutritionPageState {
         _SectionCard(
           title: 'Desempenho do lote',
           subtitle:
-              'Pesos, rendimento e duracao usados no resultado economico.',
+              'Pesos, rendimento e duração usados no resultado econômico.',
           child: Wrap(
             spacing: 12,
             runSpacing: 12,
             children: [
               _MetricCard(
-                label: 'Peso entrada vivo',
+                label: 'Peso de entrada vivo',
                 value: value('pesoEntradaVKg'),
                 suffix: 'kg',
               ),
               _MetricCard(
-                label: 'Peso entrada',
+                label: 'Peso de entrada',
                 value: value('pesoEntradaMA'),
                 suffix: '@',
               ),
               _MetricCard(
-                label: 'Peso saida vivo',
+                label: 'Peso de saída vivo',
                 value: value('pesoSaidaVKg'),
                 suffix: 'kg',
               ),
               _MetricCard(
-                label: 'Rendimento carcaca',
+                label: 'Rendimento de carcaça',
                 value: value('rendimentoCarcacaPct'),
                 suffix: '%',
               ),
               _MetricCard(
-                label: 'Peso saida',
+                label: 'Peso de saída',
                 value: value('pesoSaidaMA'),
                 suffix: '@',
               ),
@@ -73,7 +73,7 @@ extension _RentabilityTabBuilder on _NutritionPageState {
                 suffix: 'dias',
               ),
               _MetricCard(
-                label: 'Ganho medio diario',
+                label: 'Ganho médio diário',
                 value: value('ganhoMedioDiarioKg'),
                 suffix: 'kg/dia',
               ),
@@ -89,7 +89,7 @@ extension _RentabilityTabBuilder on _NutritionPageState {
         _SectionCard(
           title: 'Custos',
           subtitle:
-              'Os valores diarios sao projetados para todo o periodo de engorda.',
+              'Os valores diários são projetados para todo o período de engorda.',
           child: Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -110,7 +110,7 @@ extension _RentabilityTabBuilder on _NutritionPageState {
                 suffix: 'R\$/@',
               ),
               _MetricCard(
-                label: 'Preco boi magro',
+                label: 'Preço do boi magro',
                 value: value('precoBoiMagro'),
                 suffix: 'R\$/@',
               ),
@@ -120,7 +120,7 @@ extension _RentabilityTabBuilder on _NutritionPageState {
                 suffix: 'R\$',
               ),
               _MetricCard(
-                label: 'Custo no periodo',
+                label: 'Custo no período',
                 value: value('custoNoPeriodo'),
                 suffix: 'R\$',
               ),
@@ -129,13 +129,13 @@ extension _RentabilityTabBuilder on _NutritionPageState {
         ),
         const SizedBox(height: 16),
         _SectionCard(
-          title: 'Resultado economico',
+          title: 'Resultado econômico',
           child: Wrap(
             spacing: 12,
             runSpacing: 12,
             children: [
               _MetricCard(
-                label: 'Preco boi gordo',
+                label: 'Preço do boi gordo',
                 value: value('precoBoiGordo'),
                 suffix: 'R\$/@',
               ),
@@ -145,18 +145,18 @@ extension _RentabilityTabBuilder on _NutritionPageState {
                 suffix: 'R\$',
               ),
               _MetricCard(
-                label: 'Receita liquida',
+                label: 'Receita líquida',
                 value: value('receitaLiquida'),
                 suffix: 'R\$',
               ),
               _MetricCard(
-                label: 'Rentabilidade periodo',
+                label: 'Rentabilidade no período',
                 value: value('rentabilidadePeriodoPct'),
                 multiplier: 100,
                 suffix: '%',
               ),
               _MetricCard(
-                label: 'Rentabilidade ao mes',
+                label: 'Rentabilidade ao mês',
                 value: value('rentabilidadeMesPct'),
                 multiplier: 100,
                 suffix: '%',

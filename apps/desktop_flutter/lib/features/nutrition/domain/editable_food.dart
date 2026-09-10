@@ -1,3 +1,31 @@
+class FoodCustomColumn {
+  const FoodCustomColumn({
+    required this.key,
+    required this.name,
+    this.unit = '',
+  });
+
+  factory FoodCustomColumn.fromJson(Map<String, Object?> json) {
+    return FoodCustomColumn(
+      key: json['key']?.toString() ?? '',
+      name: json['name']?.toString() ?? '',
+      unit: json['unit']?.toString() ?? '',
+    );
+  }
+
+  final String key;
+  final String name;
+  final String unit;
+
+  String get header => unit.trim().isEmpty ? name : '$name (${unit.trim()})';
+
+  Map<String, Object?> toJson() => {
+        'key': key,
+        'name': name,
+        'unit': unit,
+      };
+}
+
 class EditableFood {
   const EditableFood({
     required this.key,
@@ -33,6 +61,7 @@ class EditableFood {
     this.salinomycinMgKg = '0',
     this.starchPct = '0',
     this.vitaminAUiKg = '0',
+    this.customValues = const {},
   });
 
   factory EditableFood.fromJson(Map<String, Object?> json) {
@@ -75,6 +104,16 @@ class EditableFood {
       salinomycinMgKg: value('salinomycinMgKg'),
       starchPct: value('starchPct'),
       vitaminAUiKg: value('vitaminAUiKg'),
+      customValues: _customValues(json['customValues']),
+    );
+  }
+
+  static Map<String, String> _customValues(Object? raw) {
+    if (raw is! Map) {
+      return const {};
+    }
+    return raw.map(
+      (key, value) => MapEntry(key.toString(), value?.toString() ?? ''),
     );
   }
 
@@ -111,6 +150,7 @@ class EditableFood {
   final String salinomycinMgKg;
   final String starchPct;
   final String vitaminAUiKg;
+  final Map<String, String> customValues;
 
   Map<String, Object?> toJson() => {
         'key': key,
@@ -146,6 +186,7 @@ class EditableFood {
         'salinomycinMgKg': salinomycinMgKg,
         'starchPct': starchPct,
         'vitaminAUiKg': vitaminAUiKg,
+        'customValues': customValues,
       };
 }
 

@@ -126,17 +126,17 @@ class _ShellNavigation extends StatelessWidget {
                     NavigationRailDestination(
                       icon: Icon(Icons.flag_outlined),
                       selectedIcon: Icon(Icons.flag),
-                      label: Text('Migracao'),
+                      label: Text('Migração'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.verified_user_outlined),
                       selectedIcon: Icon(Icons.verified_user),
-                      label: Text('Licenca'),
+                      label: Text('Licença'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.calculate_outlined),
                       selectedIcon: Icon(Icons.calculate),
-                      label: Text('Nutricao'),
+                      label: Text('Nutrição'),
                     ),
                     NavigationRailDestination(
                       icon: Icon(Icons.settings_outlined),

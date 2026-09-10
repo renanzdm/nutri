@@ -56,13 +56,13 @@ class _NutritionHeader extends StatelessWidget {
               ),
               const SizedBox(width: 10),
               Text(
-                'Nutricao bovina',
+                'Nutrição bovina',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const Spacer(),
               IconButton(
                 onPressed: onToggleCollapsed,
-                tooltip: 'Expandir cabecalho',
+                tooltip: 'Expandir cabeçalho',
                 icon: const Icon(Icons.expand_more),
               ),
             ],
@@ -95,7 +95,7 @@ class _NutritionHeader extends StatelessWidget {
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'NUTRICAO BOVINA',
+                    'NUTRIÇÃO BOVINA',
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                           color: AppTheme.accent,
                           letterSpacing: 2.4,
@@ -106,7 +106,7 @@ class _NutritionHeader extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             Text(
-              'Nutricao de vacas e bois',
+              'Nutrição de vacas e bois',
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                     fontSize: compact ? 30 : 36,
                     fontWeight: FontWeight.w800,
@@ -114,7 +114,7 @@ class _NutritionHeader extends StatelessWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              'Formula a dieta, projeta custo por cabeca e acompanha desempenho do lote em ambiente offline.',
+              'Formule a dieta, projete o custo por cabeça e acompanhe o desempenho do lote em ambiente off-line.',
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: AppTheme.foreground.withOpacity(0.72),
                   ),
@@ -153,13 +153,13 @@ class _NutritionHeader extends StatelessWidget {
           children: [
             IconButton(
               onPressed: onToggleCollapsed,
-              tooltip: 'Recolher cabecalho',
+              tooltip: 'Recolher cabeçalho',
               icon: const Icon(Icons.expand_less),
             ),
             OutlinedButton.icon(
               onPressed: onReset,
               icon: const Icon(Icons.restart_alt_outlined),
-              label: const Text('Restaurar padroes'),
+              label: const Text('Restaurar padrões'),
             ),
           ],
         );
@@ -272,7 +272,7 @@ class _SummaryStrip extends StatelessWidget {
       ),
       _SummaryItem(
         icon: Icons.sell_outlined,
-        label: 'Custo por cabeca',
+        label: 'Custo por cabeça',
         value: formulation.costPerDay,
         suffix: 'R\$/dia',
       ),
@@ -690,6 +690,53 @@ class _CompactNumberField extends StatelessWidget {
   }
 }
 
+class _CompactTextField extends StatelessWidget {
+  const _CompactTextField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 150,
+      child: TextField(
+        controller: controller,
+        style: const TextStyle(fontSize: 13, color: AppTheme.foreground),
+        decoration: const InputDecoration(
+          isDense: true,
+          contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        ),
+      ),
+    );
+  }
+}
+
+class _ReadOnlyControllerCell extends StatelessWidget {
+  const _ReadOnlyControllerCell({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller,
+      builder: (context, value, _) => SizedBox(
+        width: 112,
+        child: Text(
+          value.text.trim().isEmpty ? '--' : value.text,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 13,
+            color: AppTheme.foreground,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _ReadOnlyValueCell extends StatelessWidget {
   const _ReadOnlyValueCell({
     required this.value,
@@ -725,16 +772,23 @@ class _ReadOnlyValueCell extends StatelessWidget {
 
 String _breedLabel(NutritionBreed value) {
   return switch (value) {
-    NutritionBreed.zebuino => 'Zebuino',
+    NutritionBreed.zebuino => 'Zebuíno',
     NutritionBreed.cruzado => 'Cruzado',
+  };
+}
+
+String _purposeLabel(NutritionPurpose value) {
+  return switch (value) {
+    NutritionPurpose.corte => 'Corte',
+    NutritionPurpose.leite => 'Leite',
   };
 }
 
 String _categoryLabel(NutritionCategory value) {
   return switch (value) {
-    NutritionCategory.maleNotCastrated => 'Macho nao castrado',
+    NutritionCategory.maleNotCastrated => 'Macho não castrado',
     NutritionCategory.castratedMale => 'Macho castrado',
-    NutritionCategory.female => 'Femea',
+    NutritionCategory.female => 'Fêmea',
   };
 }
 

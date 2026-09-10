@@ -59,7 +59,7 @@ void main() {
     );
 
     expect(result.isValid, isFalse);
-    expect(result.errorMessage, 'Licenca emitida para outro computador.');
+    expect(result.errorMessage, 'Licença emitida para outro computador.');
   });
 
   test('rejects a malformed license without throwing', () async {

@@ -64,7 +64,7 @@ class _LicenseGateState extends State<LicenseGate> {
     if (token == null) {
       setState(() {
         _checking = false;
-        _message = 'Informe a licenca emitida para este computador.';
+        _message = 'Informe a licença emitida para este computador.';
       });
       return;
     }
@@ -104,7 +104,7 @@ class _LicenseGateState extends State<LicenseGate> {
       _checking = false;
       _authorized = result.isValid;
       _message = result.isValid
-          ? 'Licenca ativada para ${result.license?.customerName}.'
+          ? 'Licença ativada para ${result.license?.customerName}.'
           : result.errorMessage;
     });
   }
@@ -129,12 +129,12 @@ class _LicenseGateState extends State<LicenseGate> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ativacao do Nutribovinos',
+                      'Ativação do Nutribovinos',
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'Envie o identificador abaixo para a equipe Nutribovinos e cole a licenca recebida.',
+                      'Envie o identificador abaixo para a equipe Nutribovinos e cole a licença recebida.',
                     ),
                     const SizedBox(height: 24),
                     Text(
@@ -176,8 +176,8 @@ class _LicenseGateState extends State<LicenseGate> {
                       minLines: 3,
                       maxLines: 6,
                       decoration: const InputDecoration(
-                        labelText: 'Licenca assinada',
-                        hintText: 'Cole aqui o codigo de licenca recebido',
+                        labelText: 'Licença assinada',
+                        hintText: 'Cole aqui o código de licença recebido',
                       ),
                     ),
                     if (_message != null) ...[
@@ -202,7 +202,7 @@ class _LicenseGateState extends State<LicenseGate> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.verified_user_outlined),
-                      label: const Text('Ativar licenca'),
+                      label: const Text('Ativar licença'),
                     ),
                   ],
                 ),

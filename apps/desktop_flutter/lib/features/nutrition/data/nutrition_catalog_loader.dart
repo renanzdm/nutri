@@ -16,17 +16,17 @@ class NutritionCatalogLoader {
     final raw = await (_bundle ?? rootBundle).loadString(assetPath);
     final decoded = jsonDecode(raw);
     if (decoded is! Map<String, dynamic> || decoded['schemaVersion'] != 2) {
-      throw const FormatException('Catalogo nutricional com formato invalido.');
+      throw const FormatException('Catálogo nutricional com formato inválido.');
     }
 
     final foodsJson = decoded['foods'];
     if (foodsJson is! List) {
-      throw const FormatException('Lista de alimentos ausente no catalogo.');
+      throw const FormatException('Lista de alimentos ausente no catálogo.');
     }
 
     final foods = foodsJson.map((item) {
       if (item is! Map<String, dynamic>) {
-        throw const FormatException('Alimento invalido no catalogo.');
+        throw const FormatException('Alimento inválido no catálogo.');
       }
       return EditableFood.fromJson(item);
     }).toList(growable: false);
@@ -44,7 +44,7 @@ class NutritionCatalogLoader {
           food.name.trim().isEmpty ||
           food.category.trim().isEmpty,
     )) {
-      throw const FormatException('Alimento sem identificacao no catalogo.');
+      throw const FormatException('Alimento sem identificação no catálogo.');
     }
 
     return foods;

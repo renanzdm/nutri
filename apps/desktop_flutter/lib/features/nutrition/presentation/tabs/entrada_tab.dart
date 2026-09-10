@@ -5,7 +5,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
     return _SectionCard(
       title: 'Entrada',
       subtitle:
-          'Parametros do animal, desempenho esperado e referencias de mercado.',
+          'Parâmetros do animal, desempenho esperado e referências de mercado.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -17,18 +17,26 @@ extension _EntradaTabBuilder on _NutritionPageState {
                 icon: Icons.pets_rounded,
                 title: 'Animal',
                 description:
-                    'Defina o perfil basico do lote e o sistema de producao.',
+                    'Defina o perfil básico do lote e o sistema de produção.',
                 child: Wrap(
                   spacing: 12,
                   runSpacing: 12,
                   children: [
                     _DropdownField<NutritionBreed>(
-                      label: 'Raca',
+                      label: 'Raça',
                       value: _breed,
                       values: NutritionBreed.values,
                       labelBuilder: _breedLabel,
                       onChanged: _changeBreed,
                     ),
+                    if (_breed == NutritionBreed.cruzado)
+                      _DropdownField<NutritionPurpose>(
+                        label: 'Aptidão',
+                        value: _purpose,
+                        values: NutritionPurpose.values,
+                        labelBuilder: _purposeLabel,
+                        onChanged: _changePurpose,
+                      ),
                     _DropdownField<NutritionCategory>(
                       label: 'Categoria',
                       value: _category,
@@ -50,7 +58,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
                 icon: Icons.monitor_weight_outlined,
                 title: 'Peso e ganho',
                 description:
-                    'Metas biologicas da dieta para o periodo de engorda.',
+                    'Metas biológicas da dieta para o período de engorda.',
                 child: Wrap(
                   spacing: 12,
                   runSpacing: 12,
@@ -64,11 +72,11 @@ extension _EntradaTabBuilder on _NutritionPageState {
                       controller: _finalWeightController,
                     ),
                     _NumberField(
-                      label: 'Ganho diario kg',
+                      label: 'Ganho diário kg',
                       controller: _dailyGainController,
                     ),
                     _NumberField(
-                      label: 'Rendimento carcaca %',
+                      label: 'Rendimento de carcaça %',
                       controller: _carcassYieldController,
                     ),
                   ],
@@ -96,7 +104,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
                       controller: _operationalCostController,
                     ),
                     _NumberField(
-                      label: 'Ajuste consumo %',
+                      label: 'Ajuste de consumo %',
                       controller: _consumptionAdjustmentController,
                     ),
                   ],

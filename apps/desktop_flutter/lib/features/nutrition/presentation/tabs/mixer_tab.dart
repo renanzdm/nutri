@@ -46,7 +46,7 @@ extension _MixerTabBuilder on _NutritionPageState {
                 suffix: 'kg/dia',
               ),
               _MetricCard(
-                label: 'Diferenca para dieta',
+                label: 'Diferença para a dieta',
                 value: mixer?.differenceToDietKg,
                 suffix: 'kg/dia',
               ),
@@ -54,12 +54,12 @@ extension _MixerTabBuilder on _NutritionPageState {
           ),
           const SizedBox(height: 16),
           Text(
-            'Referencia da dieta e distribuicao por animal',
+            'Referência da dieta e distribuição por animal',
             style: Theme.of(context).textTheme.titleMedium,
           ),
           const SizedBox(height: 8),
           Text(
-            'Informe em qual etapa cada alimento entra. Deixe vazio quando o ingrediente nao for adicionado diretamente naquele misturador.',
+            'Informe em qual etapa cada alimento entra. Deixe vazio quando o ingrediente não for adicionado diretamente naquele misturador.',
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: AppTheme.muted,
                 ),
@@ -74,7 +74,7 @@ extension _MixerTabBuilder on _NutritionPageState {
               'M2 volumoso kg/dia',
               'M3 final kg/dia',
               'Total alocado',
-              'Diferenca',
+              'Diferença',
             ],
             rows: _editableFoods
                 .map(
@@ -200,14 +200,14 @@ class _MixerStagePanel extends StatelessWidget {
             _FoodTable(
               columns: const [
                 'Componente',
-                'Media kg/dia',
+                'Média kg/dia',
                 'Carga por batelada',
-                'Participacao',
+                'Participação',
               ],
               rows: rows,
             )
           else
-            const Text('Nenhum componente distribuido nesta etapa.'),
+            const Text('Nenhum componente distribuído nesta etapa.'),
         ],
       ),
     );

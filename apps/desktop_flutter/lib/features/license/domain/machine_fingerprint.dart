@@ -25,7 +25,7 @@ class MachineFingerprint {
           return fromWindowsMachineGuid(machineGuid);
         }
       } on ProcessException {
-        // Usa o fallback abaixo quando o Registro nao estiver acessivel.
+        // Usa o fallback abaixo quando o Registro não estiver acessível.
       }
     }
 
