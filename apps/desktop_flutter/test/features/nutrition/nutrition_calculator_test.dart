@@ -215,6 +215,26 @@ void main() {
     );
   });
 
+  test('calculates only the foods selected for the mixer', () {
+    final mixer = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'mixerFoodKeys': ['cornGrain'],
+              'mixer1CapacityKg': 800,
+              'cornGrainMixer1DailyKg': 5,
+              'cornSilageMixer1DailyKg': 10,
+            },
+          ),
+        )
+        .snapshot
+        .mixer;
+
+    expect(mixer.allocations.map((row) => row.foodKey), ['cornGrain']);
+    expect(mixer.stage1.totalDailyKg, 5);
+    expect(mixer.stage1.rows.single.key, 'cornGrain');
+  });
+
   test('matches the updated spreadsheet formulation reference', () async {
     final foods = await const NutritionCatalogLoader().load();
     final result = calculator.calculate(

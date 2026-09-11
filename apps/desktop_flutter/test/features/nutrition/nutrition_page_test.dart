@@ -109,11 +109,25 @@ void main() {
     tabController.index = 3;
     await tester.pumpAndSettle();
     expect(tabController.index, 3);
-    expect(find.text('Capacidade misturador 1'), findsOneWidget);
+    expect(find.text('MISTURADOR 1 (CONCENTRADO)'), findsOneWidget);
+    expect(find.text('MISTURADOR (VOLUMOSO)'), findsOneWidget);
     expect(find.text('MISTURADOR 3'), findsOneWidget);
-    expect(find.text('M1 concentrado kg/dia'), findsOneWidget);
-    expect(find.text('INGREDIENTES ALOCADOS'), findsOneWidget);
-    expect(find.text('Diferença'), findsOneWidget);
+    expect(find.text('Batelada (kg)'), findsNWidgets(3));
+    expect(find.text('IMO (kg/dia) - Média'), findsNWidgets(4));
+    expect(find.text('Tipo'), findsOneWidget);
+    expect(find.text('TOTAL'), findsNWidgets(4));
+    expect(find.text('Adicionar alimentos'), findsOneWidget);
+
+    await tester.tap(find.text('Adicionar alimentos'));
+    await tester.pumpAndSettle();
+    expect(find.text('Adicionar alimentos ao misturador'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).last, 'Milho Grão');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Milho Grão').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Adicionar (1)'));
+    await tester.pumpAndSettle();
+    expect(find.text('Milho Grão'), findsNWidgets(4));
 
     tabController.index = 4;
     await tester.pumpAndSettle();

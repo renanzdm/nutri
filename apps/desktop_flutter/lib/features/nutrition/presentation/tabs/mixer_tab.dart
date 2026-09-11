@@ -13,203 +13,1015 @@ extension _MixerTabBuilder on _NutritionPageState {
       for (final row in mixer?.allocations ?? const <MixerFoodAllocation>[])
         row.foodKey: row,
     };
+    final mixerFoods = _editableFoods
+        .where((food) => _effectiveMixerFoodKeys.contains(food.key))
+        .toList(growable: false);
 
     return _SectionCard(
       title: 'Misturador',
+      subtitle:
+          'Distribua o consumo médio de cada alimento entre as etapas de mistura. '
+          'As colunas de batelada e participação são calculadas automaticamente.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Wrap(
-            spacing: 12,
-            runSpacing: 12,
-            children: [
-              _NumberField(
-                label: 'Capacidade misturador 1',
-                controller: _controller('mixer1CapacityKg'),
-              ),
-              _NumberField(
-                label: 'Capacidade misturador 2',
-                controller: _controller('mixer2CapacityKg'),
-              ),
-              _NumberField(
-                label: 'Capacidade misturador 3',
-                controller: _controller('mixer3CapacityKg'),
-              ),
-              _MetricCard(
-                label: 'Consumo dieta em IMO',
-                value: formulation?.originalMatterIntakeKg,
-                suffix: 'kg/dia',
-              ),
-              _MetricCard(
-                label: 'Ingredientes alocados',
-                value: mixer?.directIngredientsTotalKg,
-                suffix: 'kg/dia',
-              ),
-              _MetricCard(
-                label: 'Diferença para a dieta',
-                value: mixer?.differenceToDietKg,
-                suffix: 'kg/dia',
-              ),
-            ],
+          Align(
+            alignment: Alignment.centerRight,
+            child: FilledButton.icon(
+              onPressed: _showAddMixerFoodsDialog,
+              icon: const Icon(Icons.add),
+              label: const Text('Adicionar alimentos'),
+            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+          if (mixerFoods.isEmpty)
+            const _EmptyMixerSelection()
+          else
+            _MixerSpreadsheetLayout(
+              foods: mixerFoods,
+              formulationRows: formulationRows,
+              allocations: allocations,
+              mixer: mixer,
+              controllerFor: (key) => _controller(key),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showAddMixerFoodsDialog() async {
+    final availableFoods = _editableFoods
+        .where((food) => !_effectiveMixerFoodKeys.contains(food.key))
+        .toList(growable: false);
+    final selectedKeys = <String>{};
+    var query = '';
+
+    final foodsToAdd = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final normalizedQuery = query.trim().toLowerCase();
+          final filteredFoods = availableFoods.where((food) {
+            return normalizedQuery.isEmpty ||
+                food.name.toLowerCase().contains(normalizedQuery) ||
+                food.category.toLowerCase().contains(normalizedQuery);
+          }).toList(growable: false);
+
+          return Dialog(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 680, maxHeight: 620),
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Adicionar alimentos ao misturador',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Selecione ingredientes adicionais que não estão na formulação.',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: AppTheme.muted,
+                          ),
+                    ),
+                    const SizedBox(height: 18),
+                    TextField(
+                      autofocus: true,
+                      onChanged: (value) => setDialogState(() => query = value),
+                      decoration: const InputDecoration(
+                        labelText: 'Buscar alimento ou grupo',
+                        prefixIcon: Icon(Icons.search),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: filteredFoods.isEmpty
+                          ? Center(
+                              child: Text(
+                                availableFoods.isEmpty
+                                    ? 'Todos os alimentos já estão no misturador.'
+                                    : 'Nenhum alimento encontrado.',
+                              ),
+                            )
+                          : ListView.separated(
+                              itemCount: filteredFoods.length,
+                              separatorBuilder: (_, __) =>
+                                  const Divider(height: 1),
+                              itemBuilder: (context, index) {
+                                final food = filteredFoods[index];
+                                return CheckboxListTile(
+                                  value: selectedKeys.contains(food.key),
+                                  title: Text(food.name),
+                                  subtitle: Text(food.category),
+                                  controlAffinity:
+                                      ListTileControlAffinity.leading,
+                                  onChanged: (selected) {
+                                    setDialogState(() {
+                                      if (selected ?? false) {
+                                        selectedKeys.add(food.key);
+                                      } else {
+                                        selectedKeys.remove(food.key);
+                                      }
+                                    });
+                                  },
+                                );
+                              },
+                            ),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        TextButton(
+                          onPressed: () => Navigator.of(dialogContext).pop(),
+                          child: const Text('Cancelar'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton(
+                          onPressed: selectedKeys.isEmpty
+                              ? null
+                              : () => Navigator.of(dialogContext).pop(
+                                    selectedKeys.toList(growable: false),
+                                  ),
+                          child: Text('Adicionar (${selectedKeys.length})'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (foodsToAdd == null || foodsToAdd.isEmpty || !mounted) {
+      return;
+    }
+
+    _addMixerFoods(foodsToAdd);
+  }
+}
+
+class _EmptyMixerSelection extends StatelessWidget {
+  const _EmptyMixerSelection();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 42),
+      decoration: BoxDecoration(
+        color: AppTheme.cardAlt,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.line),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.precision_manufacturing_outlined,
+            size: 42,
+            color: AppTheme.accent,
+          ),
+          const SizedBox(height: 12),
           Text(
-            'Referência da dieta e distribuição por animal',
+            'Nenhum alimento selecionado',
             style: Theme.of(context).textTheme.titleMedium,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
-            'Informe em qual etapa cada alimento entra. Deixe vazio quando o ingrediente não for adicionado diretamente naquele misturador.',
+            'Adicione alimentos à formulação ou use o botão acima para incluir um ingrediente no misturador.',
+            textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: AppTheme.muted,
                 ),
           ),
-          const SizedBox(height: 12),
-          _FoodTable(
-            columns: const [
-              'Alimento',
-              'Grupo',
-              'Dieta kg IMO/dia',
-              'M1 concentrado kg/dia',
-              'M2 volumoso kg/dia',
-              'M3 final kg/dia',
-              'Total alocado',
-              'Diferença',
-            ],
-            rows: _editableFoods
-                .map(
-                  (food) => [
-                    Text(food.name),
-                    Text(food.category),
-                    _ReadOnlyValueCell(
-                      value: formulationRows[food.key]
-                          ?.originalMatterIntakeKgPerDay,
-                      suffix: 'kg',
-                    ),
-                    _CompactNumberField(
-                      controller: _controller('${food.key}Mixer1DailyKg'),
-                    ),
-                    _CompactNumberField(
-                      controller: _controller('${food.key}Mixer2DailyKg'),
-                    ),
-                    _CompactNumberField(
-                      controller: _controller('${food.key}Mixer3DailyKg'),
-                    ),
-                    _ReadOnlyValueCell(
-                      value: allocations[food.key]?.allocatedDailyKg,
-                      suffix: 'kg',
-                    ),
-                    _ReadOnlyValueCell(
-                      value: allocations[food.key]?.differenceKg,
-                      suffix: 'kg',
-                    ),
-                  ],
-                )
-                .toList(growable: false),
-          ),
-          if (mixer != null) ...[
-            const SizedBox(height: 16),
-            _MixerStagePanel(
-              stage: mixer.stage1,
-              foodNames: _foodNames,
-            ),
-            const SizedBox(height: 16),
-            _MixerStagePanel(
-              stage: mixer.stage2,
-              foodNames: _foodNames,
-            ),
-            const SizedBox(height: 16),
-            _MixerStagePanel(
-              stage: mixer.stage3,
-              foodNames: _foodNames,
-            ),
-          ],
         ],
       ),
     );
   }
 }
 
-class _MixerStagePanel extends StatelessWidget {
-  const _MixerStagePanel({
-    required this.stage,
-    required this.foodNames,
+class _MixerSpreadsheetLayout extends StatefulWidget {
+  const _MixerSpreadsheetLayout({
+    required this.foods,
+    required this.formulationRows,
+    required this.allocations,
+    required this.mixer,
+    required this.controllerFor,
   });
 
-  final MixerStageSnapshot stage;
-  final Map<String, String> foodNames;
+  final List<EditableFood> foods;
+  final Map<String, FormulationFoodRow> formulationRows;
+  final Map<String, MixerFoodAllocation> allocations;
+  final MixerSnapshot? mixer;
+  final TextEditingController Function(String key) controllerFor;
+
+  @override
+  State<_MixerSpreadsheetLayout> createState() =>
+      _MixerSpreadsheetLayoutState();
+}
+
+class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
+  late final ScrollController _horizontalScrollController;
+
+  static const _gap = 16.0;
+  static const _rowHeight = 36.0;
+
+  @override
+  void initState() {
+    super.initState();
+    _horizontalScrollController = ScrollController();
+  }
+
+  @override
+  void dispose() {
+    _horizontalScrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final rows = stage.rows
-        .map(
-          (row) => [
-            Row(
-              mainAxisSize: MainAxisSize.min,
+    return Scrollbar(
+      controller: _horizontalScrollController,
+      notificationPredicate: (notification) =>
+          notification.metrics.axis == Axis.horizontal,
+      child: SingleChildScrollView(
+        controller: _horizontalScrollController,
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _MixerReferenceTable(
+              foods: widget.foods,
+              formulationRows: widget.formulationRows,
+              total: widget.mixer?.referenceOriginalMatterKg,
+              rowHeight: _rowHeight,
+            ),
+            const SizedBox(width: _gap),
+            _MixerStageTable(
+              title: 'MISTURADOR 1 (CONCENTRADO)',
+              stageNumber: 1,
+              foods: widget.foods,
+              allocations: widget.allocations,
+              stage: widget.mixer?.stage1,
+              previousStages: const [],
+              capacityController: widget.controllerFor('mixer1CapacityKg'),
+              controllerFor: widget.controllerFor,
+              rowHeight: _rowHeight,
+            ),
+            const SizedBox(width: _gap),
+            _MixerStageTable(
+              title: 'MISTURADOR (VOLUMOSO)',
+              stageNumber: 2,
+              foods: widget.foods,
+              allocations: widget.allocations,
+              stage: widget.mixer?.stage2,
+              previousStages: [
+                _PreviousMixerData(
+                  label: 'Misturador 1',
+                  dailyKg: widget.mixer?.stage1.totalDailyKg ?? 0,
+                ),
+              ],
+              capacityController: widget.controllerFor('mixer2CapacityKg'),
+              controllerFor: widget.controllerFor,
+              rowHeight: _rowHeight,
+            ),
+            const SizedBox(width: _gap),
+            _MixerStageTable(
+              title: 'MISTURADOR 3',
+              stageNumber: 3,
+              foods: widget.foods,
+              allocations: widget.allocations,
+              stage: widget.mixer?.stage3,
+              previousStages: [
+                _PreviousMixerData(
+                  label: 'Misturador 1',
+                  dailyKg: widget.mixer?.stage1.totalDailyKg ?? 0,
+                ),
+                _PreviousMixerData(
+                  label: 'Misturador 2',
+                  dailyKg: widget.mixer?.stage2.totalDailyKg ?? 0,
+                ),
+              ],
+              capacityController: widget.controllerFor('mixer3CapacityKg'),
+              controllerFor: widget.controllerFor,
+              rowHeight: _rowHeight,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MixerReferenceTable extends StatelessWidget {
+  const _MixerReferenceTable({
+    required this.foods,
+    required this.formulationRows,
+    required this.total,
+    required this.rowHeight,
+  });
+
+  final List<EditableFood> foods;
+  final Map<String, FormulationFoodRow> formulationRows;
+  final double? total;
+  final double rowHeight;
+
+  static const _typeWidth = 116.0;
+  static const _foodWidth = 228.0;
+  static const _valueWidth = 136.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = _groupFoods(foods);
+
+    return SizedBox(
+      width: _typeWidth + _foodWidth + _valueWidth,
+      child: Column(
+        children: [
+          const SizedBox(height: 44),
+          const _MixerGridHeaderRow(
+            height: 54,
+            cells: [
+              _MixerHeaderCellData(label: 'Tipo', width: _typeWidth),
+              _MixerHeaderCellData(label: 'Alimentos', width: _foodWidth),
+              _MixerHeaderCellData(
+                label: 'IMO (kg/dia) - Média',
+                width: _valueWidth,
+              ),
+            ],
+          ),
+          SizedBox(
+            height: foods.length * rowHeight,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (row.isPreviousMix) ...[
-                  const Icon(
-                    Icons.call_merge_outlined,
-                    size: 17,
-                    color: AppTheme.accentStrong,
+                SizedBox(
+                  width: _typeWidth,
+                  child: Column(
+                    children: [
+                      for (final group in groups)
+                        _MixerBodyCell(
+                          width: _typeWidth,
+                          height: group.foods.length * rowHeight,
+                          text: group.name,
+                          align: Alignment.center,
+                          textAlign: TextAlign.center,
+                          bold: true,
+                          color: _MixerSpreadsheetColors.group,
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 7),
-                ],
-                Text(
-                  row.isPreviousMix
-                      ? row.label
-                      : foodNames[row.key] ?? row.label,
+                ),
+                SizedBox(
+                  width: _foodWidth,
+                  child: Column(
+                    children: [
+                      for (var index = 0; index < foods.length; index++)
+                        _MixerBodyCell(
+                          width: _foodWidth,
+                          height: rowHeight,
+                          text: foods[index].name,
+                          color: _rowColor(index),
+                        ),
+                    ],
+                  ),
+                ),
+                SizedBox(
+                  width: _valueWidth,
+                  child: Column(
+                    children: [
+                      for (var index = 0; index < foods.length; index++)
+                        _MixerBodyCell(
+                          width: _valueWidth,
+                          height: rowHeight,
+                          text: _formatMixerNumber(
+                            formulationRows[foods[index].key]
+                                ?.originalMatterIntakeKgPerDay,
+                            decimals: 3,
+                          ),
+                          align: Alignment.center,
+                          textAlign: TextAlign.center,
+                          color: _rowColor(index),
+                        ),
+                    ],
+                  ),
                 ),
               ],
             ),
-            _ReadOnlyValueCell(value: row.dailyKg, suffix: 'kg'),
-            _ReadOnlyValueCell(value: row.batchKg, suffix: 'kg'),
-            _ReadOnlyValueCell(
-              value: row.batchShare,
-              suffix: '%',
-              multiplier: 100,
-            ),
-          ],
-        )
-        .toList(growable: true);
-    if (rows.isNotEmpty) {
-      rows.add([
-        const Text(
-          'TOTAL',
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        _ReadOnlyValueCell(value: stage.totalDailyKg, suffix: 'kg'),
-        _ReadOnlyValueCell(value: stage.batchTotalKg, suffix: 'kg'),
-        _ReadOnlyValueCell(
-          value: stage.batchShareTotal,
-          suffix: '%',
-          multiplier: 100,
-        ),
-      ]);
-    }
-
-    return _SectionCard(
-      title: stage.name,
-      subtitle: stage.rows.isEmpty
-          ? 'Informe ao menos um componente para calcular esta batelada.'
-          : 'Carga proporcional para uma capacidade de ${stage.capacityKg.toStringAsFixed(0)} kg.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (rows.isNotEmpty)
-            _FoodTable(
-              columns: const [
-                'Componente',
-                'Média kg/dia',
-                'Carga por batelada',
-                'Participação',
-              ],
-              rows: rows,
-            )
-          else
-            const Text('Nenhum componente distribuído nesta etapa.'),
+          ),
+          const _MixerSpacerRow(
+            widths: [_typeWidth, _foodWidth, _valueWidth],
+            height: 18,
+          ),
+          _MixerGridDataRow(
+            height: 40,
+            cells: [
+              const _MixerCellData(
+                text: 'TOTAL',
+                width: _typeWidth,
+                bold: true,
+                align: Alignment.center,
+              ),
+              const _MixerCellData(text: '', width: _foodWidth),
+              _MixerCellData(
+                text: _formatMixerNumber(total, decimals: 3),
+                width: _valueWidth,
+                align: Alignment.center,
+              ),
+            ],
+          ),
         ],
       ),
     );
   }
+}
+
+class _MixerStageTable extends StatelessWidget {
+  const _MixerStageTable({
+    required this.title,
+    required this.stageNumber,
+    required this.foods,
+    required this.allocations,
+    required this.stage,
+    required this.previousStages,
+    required this.capacityController,
+    required this.controllerFor,
+    required this.rowHeight,
+  });
+
+  final String title;
+  final int stageNumber;
+  final List<EditableFood> foods;
+  final Map<String, MixerFoodAllocation> allocations;
+  final MixerStageSnapshot? stage;
+  final List<_PreviousMixerData> previousStages;
+  final TextEditingController capacityController;
+  final TextEditingController Function(String key) controllerFor;
+  final double rowHeight;
+
+  static const _foodWidth = 228.0;
+  static const _dailyWidth = 146.0;
+  static const _batchWidth = 108.0;
+  static const _shareWidth = 86.0;
+
+  double get _tableWidth =>
+      _foodWidth + _dailyWidth + _batchWidth + _shareWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final capacity =
+        stage?.capacityKg ?? _parseMixerNumber(capacityController.text);
+    final dailyTotal = stage?.totalDailyKg ?? 0;
+
+    return SizedBox(
+      width: _tableWidth,
+      child: Column(
+        children: [
+          _MixerTitleRow(title: title, width: _tableWidth),
+          _MixerGridHeaderRow(
+            height: 54,
+            cells: [
+              const _MixerHeaderCellData(
+                label: 'Alimentos',
+                width: _foodWidth,
+              ),
+              const _MixerHeaderCellData(
+                label: 'IMO (kg/dia) - Média',
+                width: _dailyWidth,
+              ),
+              _MixerHeaderCellData(
+                label: 'Batelada (kg)',
+                width: _batchWidth,
+                child: _MixerCapacityField(controller: capacityController),
+              ),
+              const _MixerHeaderCellData(label: '%', width: _shareWidth),
+            ],
+          ),
+          for (var index = 0; index < foods.length; index++)
+            _buildFoodRow(
+              food: foods[index],
+              index: index,
+              capacity: capacity,
+              dailyTotal: dailyTotal,
+            ),
+          if (stageNumber == 1)
+            const _MixerSpacerRow(
+              widths: [_foodWidth, _dailyWidth, _batchWidth, _shareWidth],
+              height: 18,
+            ),
+          for (final previous in previousStages)
+            _buildPreviousRow(
+              previous,
+              capacity: capacity,
+              dailyTotal: dailyTotal,
+            ),
+          _MixerGridDataRow(
+            height: 40,
+            cells: [
+              const _MixerCellData(
+                text: 'TOTAL',
+                width: _foodWidth,
+                bold: true,
+                align: Alignment.center,
+              ),
+              _MixerCellData(
+                text: _formatMixerNumber(dailyTotal, decimals: 3),
+                width: _dailyWidth,
+                align: Alignment.center,
+              ),
+              _MixerCellData(
+                text: _formatMixerNumber(
+                  stage == null || dailyTotal <= 0 ? 0 : capacity,
+                  decimals: 1,
+                ),
+                width: _batchWidth,
+                align: Alignment.center,
+              ),
+              _MixerCellData(
+                text: _formatMixerPercent(
+                  dailyTotal > 0 && capacity != 0 ? 1 : 0,
+                ),
+                width: _shareWidth,
+                align: Alignment.center,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFoodRow({
+    required EditableFood food,
+    required int index,
+    required double capacity,
+    required double dailyTotal,
+  }) {
+    final allocation = allocations[food.key];
+    final dailyKg = _dailyAllocation(allocation);
+    final batchKg = dailyTotal > 0 ? dailyKg / dailyTotal * capacity : null;
+    final batchTotal = dailyTotal > 0 ? capacity : 0.0;
+    final share =
+        batchKg == null || batchTotal == 0 ? null : batchKg / batchTotal;
+
+    return _MixerGridDataRow(
+      height: rowHeight,
+      color: _rowColor(index),
+      cells: [
+        _MixerCellData(text: food.name, width: _foodWidth),
+        _MixerCellData(
+          width: _dailyWidth,
+          child: _MixerInputField(
+            controller: controllerFor(
+              '${food.key}Mixer${stageNumber}DailyKg',
+            ),
+          ),
+        ),
+        _MixerCellData(
+          text: _formatMixerNumber(batchKg, decimals: 1),
+          width: _batchWidth,
+          align: Alignment.center,
+        ),
+        _MixerCellData(
+          text: _formatMixerPercent(share),
+          width: _shareWidth,
+          align: Alignment.center,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPreviousRow(
+    _PreviousMixerData previous, {
+    required double capacity,
+    required double dailyTotal,
+  }) {
+    final batchKg =
+        dailyTotal > 0 ? previous.dailyKg / dailyTotal * capacity : null;
+    final batchTotal = dailyTotal > 0 ? capacity : 0.0;
+    final share =
+        batchKg == null || batchTotal == 0 ? null : batchKg / batchTotal;
+
+    return _MixerGridDataRow(
+      height: rowHeight,
+      color: _MixerSpreadsheetColors.previous,
+      cells: [
+        _MixerCellData(
+          text: previous.label,
+          width: _foodWidth,
+          bold: true,
+        ),
+        _MixerCellData(
+          text: _formatMixerNumber(previous.dailyKg, decimals: 3),
+          width: _dailyWidth,
+          align: Alignment.center,
+        ),
+        _MixerCellData(
+          text: _formatMixerNumber(batchKg, decimals: 1),
+          width: _batchWidth,
+          align: Alignment.center,
+        ),
+        _MixerCellData(
+          text: _formatMixerPercent(share),
+          width: _shareWidth,
+          align: Alignment.center,
+        ),
+      ],
+    );
+  }
+
+  double _dailyAllocation(MixerFoodAllocation? allocation) {
+    if (allocation == null) {
+      return 0;
+    }
+
+    return switch (stageNumber) {
+      1 => allocation.stage1DailyKg,
+      2 => allocation.stage2DailyKg,
+      _ => allocation.stage3DailyKg,
+    };
+  }
+}
+
+class _PreviousMixerData {
+  const _PreviousMixerData({required this.label, required this.dailyKg});
+
+  final String label;
+  final double dailyKg;
+}
+
+class _MixerTitleRow extends StatelessWidget {
+  const _MixerTitleRow({required this.title, required this.width});
+
+  final String title;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: 44,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: _MixerSpreadsheetColors.title,
+        border: Border.all(color: AppTheme.line),
+      ),
+      child: Text(
+        title,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.3,
+            ),
+      ),
+    );
+  }
+}
+
+class _MixerGridHeaderRow extends StatelessWidget {
+  const _MixerGridHeaderRow({required this.cells, required this.height});
+
+  final List<_MixerHeaderCellData> cells;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final cell in cells)
+          _MixerHeaderCell(
+            data: cell,
+            height: height,
+          ),
+      ],
+    );
+  }
+}
+
+class _MixerHeaderCellData {
+  const _MixerHeaderCellData({
+    required this.label,
+    required this.width,
+    this.child,
+  });
+
+  final String label;
+  final double width;
+  final Widget? child;
+}
+
+class _MixerHeaderCell extends StatelessWidget {
+  const _MixerHeaderCell({required this.data, required this.height});
+
+  final _MixerHeaderCellData data;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: data.width,
+      height: height,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(
+        color: _MixerSpreadsheetColors.header,
+        border: Border.all(color: AppTheme.line),
+      ),
+      child: data.child == null
+          ? Text(
+              data.label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+            )
+          : Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(
+                  data.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 11,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                data.child!,
+              ],
+            ),
+    );
+  }
+}
+
+class _MixerGridDataRow extends StatelessWidget {
+  const _MixerGridDataRow({
+    required this.cells,
+    required this.height,
+    this.color,
+  });
+
+  final List<_MixerCellData> cells;
+  final double height;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final cell in cells)
+          _MixerDataCell(
+            data: cell,
+            height: height,
+            color: color,
+          ),
+      ],
+    );
+  }
+}
+
+class _MixerCellData {
+  const _MixerCellData({
+    required this.width,
+    this.text = '',
+    this.child,
+    this.align = Alignment.centerLeft,
+    this.bold = false,
+  });
+
+  final double width;
+  final String text;
+  final Widget? child;
+  final Alignment align;
+  final bool bold;
+}
+
+class _MixerDataCell extends StatelessWidget {
+  const _MixerDataCell({
+    required this.data,
+    required this.height,
+    this.color,
+  });
+
+  final _MixerCellData data;
+  final double height;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: data.width,
+      height: height,
+      alignment: data.align,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: color ?? Colors.white,
+        border: Border.all(color: AppTheme.line),
+      ),
+      child: data.child ??
+          Text(
+            data.text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: data.align == Alignment.center
+                ? TextAlign.center
+                : TextAlign.left,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: data.bold ? FontWeight.w800 : FontWeight.w500,
+              color: AppTheme.foreground,
+            ),
+          ),
+    );
+  }
+}
+
+class _MixerBodyCell extends StatelessWidget {
+  const _MixerBodyCell({
+    required this.width,
+    required this.height,
+    required this.text,
+    this.align = Alignment.centerLeft,
+    this.textAlign = TextAlign.left,
+    this.bold = false,
+    this.color,
+  });
+
+  final double width;
+  final double height;
+  final String text;
+  final Alignment align;
+  final TextAlign textAlign;
+  final bool bold;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      height: height,
+      alignment: align,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      decoration: BoxDecoration(
+        color: color ?? Colors.white,
+        border: Border.all(color: AppTheme.line),
+      ),
+      child: Text(
+        text,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        textAlign: textAlign,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+          color: AppTheme.foreground,
+        ),
+      ),
+    );
+  }
+}
+
+class _MixerInputField extends StatelessWidget {
+  const _MixerInputField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 12, color: AppTheme.foreground),
+      decoration: const InputDecoration(
+        isDense: true,
+        border: InputBorder.none,
+        enabledBorder: InputBorder.none,
+        focusedBorder: InputBorder.none,
+        contentPadding: EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+      ),
+    );
+  }
+}
+
+class _MixerCapacityField extends StatelessWidget {
+  const _MixerCapacityField({required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 78,
+      height: 27,
+      child: TextField(
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+        decoration: InputDecoration(
+          isDense: true,
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 4,
+            vertical: 5,
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(4),
+            borderSide: const BorderSide(color: AppTheme.line),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(4),
+            borderSide: const BorderSide(color: AppTheme.line),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(4),
+            borderSide: const BorderSide(color: AppTheme.accentStrong),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MixerSpacerRow extends StatelessWidget {
+  const _MixerSpacerRow({required this.widths, required this.height});
+
+  final List<double> widths;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (final width in widths) SizedBox(width: width, height: height),
+      ],
+    );
+  }
+}
+
+class _MixerSpreadsheetColors {
+  static const title = AppTheme.accentSoft;
+  static const header = AppTheme.cardAlt;
+  static const group = Color(0xFFEDE7DD);
+  static const previous = Color(0xFFE8F0E7);
+}
+
+class _MixerFoodGroup {
+  const _MixerFoodGroup({required this.name, required this.foods});
+
+  final String name;
+  final List<EditableFood> foods;
+}
+
+List<_MixerFoodGroup> _groupFoods(List<EditableFood> foods) {
+  final groups = <String, List<EditableFood>>{};
+  for (final food in foods) {
+    groups.putIfAbsent(food.category, () => <EditableFood>[]).add(food);
+  }
+  return groups.entries
+      .map((entry) => _MixerFoodGroup(name: entry.key, foods: entry.value))
+      .toList(growable: false);
+}
+
+Color _rowColor(int index) => index.isEven
+    ? Colors.white
+    : _MixerSpreadsheetColors.header.withOpacity(0.42);
+
+double _parseMixerNumber(String value) {
+  final trimmed = value.trim();
+  if (trimmed.isEmpty) {
+    return 0;
+  }
+
+  final normalized = trimmed.contains(',')
+      ? trimmed.replaceAll('.', '').replaceAll(',', '.')
+      : trimmed;
+  return double.tryParse(normalized) ?? 0;
+}
+
+String _formatMixerNumber(double? value, {required int decimals}) {
+  if (value == null) {
+    return '';
+  }
+  return value.toStringAsFixed(decimals).replaceAll('.', ',');
+}
+
+String _formatMixerPercent(double? value) {
+  if (value == null) {
+    return '';
+  }
+
+  return '${(value * 100).toStringAsFixed(1).replaceAll('.', ',')}%';
 }
