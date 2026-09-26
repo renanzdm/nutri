@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../core/formatters/br_decimal_formatter.dart';
 import '../../../shared/theme/app_theme.dart';
@@ -66,8 +67,10 @@ class _NutritionPageState extends State<NutritionPage> {
   NutritionCategory _category = NutritionCategory.maleNotCastrated;
   NutritionProductionSystem _productionSystem =
       NutritionProductionSystem.pasture;
+  bool _isFinalDiet = true;
   NutritionCalculationResult? _result;
   int? _loadedFormulationId;
+  String? _loadedClientName;
   String? _loadedFormulationName;
   String? _feedbackMessage;
   bool _feedbackIsError = false;
@@ -174,9 +177,9 @@ class _NutritionPageState extends State<NutritionPage> {
     _controller('${food.key}Salinomycin', food.salinomycinMgKg);
     _controller('${food.key}Starch', food.starchPct);
     _controller('${food.key}VitaminA', food.vitaminAUiKg);
-    _controller('${food.key}Mixer1DailyKg', food.mixer1DailyKg);
-    _controller('${food.key}Mixer2DailyKg', food.mixer2DailyKg);
-    _controller('${food.key}Mixer3DailyKg', food.mixer3DailyKg);
+    _controller('${food.key}Mixer1DailyKg', '');
+    _controller('${food.key}Mixer2DailyKg', '');
+    _controller('${food.key}Mixer3DailyKg', '');
     for (final column in _customFoodColumns) {
       _controller(
         _customFoodControllerKey(food.key, column.key),
@@ -192,6 +195,7 @@ class _NutritionPageState extends State<NutritionPage> {
       controllerFor: (key) => _controller(key),
       onAddFood: _showAddCustomFoodDialog,
       onAddColumn: _showAddCustomFoodColumnDialog,
+      onRemoveColumn: _removeCustomFoodColumn,
     );
   }
 
@@ -262,6 +266,44 @@ class _NutritionPageState extends State<NutritionPage> {
       _refreshFoodsTab();
       _feedbackMessage =
           'Coluna informativa adicionada para todos os alimentos.';
+      _feedbackIsError = false;
+    });
+    await _persistCustomFoodMetadata();
+  }
+
+  Future<void> _removeCustomFoodColumn(FoodCustomColumn column) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remover coluna'),
+        content: Text(
+          'A coluna "${column.header}" e seus valores serao removidos de todos os alimentos.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Remover'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    setState(() {
+      _customFoodColumns.removeWhere((existing) => existing.key == column.key);
+      for (final food in _editableFoods) {
+        _parameterControllers
+            .remove(_customFoodControllerKey(food.key, column.key))
+            ?.dispose();
+      }
+      _refreshFoodsTab();
+      _feedbackMessage = 'Coluna removida.';
       _feedbackIsError = false;
     });
     await _persistCustomFoodMetadata();
@@ -420,7 +462,7 @@ class _NutritionPageState extends State<NutritionPage> {
                       isScrollable: true,
                       tabAlignment: TabAlignment.start,
                       indicator: BoxDecoration(
-                        color: AppTheme.accentSoft,
+                        color: Colors.transparent,
                         borderRadius: BorderRadius.all(Radius.circular(16)),
                       ),
                       indicatorPadding: EdgeInsets.zero,
@@ -517,6 +559,10 @@ class _NutritionPageState extends State<NutritionPage> {
     _scheduleCalculation();
   }
 
+  void _changeDietStage(bool isFinal) {
+    setState(() => _isFinalDiet = isFinal);
+  }
+
   void _addFormulationFoods(Iterable<String> foodKeys) {
     setState(() {
       _formulationFoodKeys.addAll(foodKeys);
@@ -554,28 +600,47 @@ class _NutritionPageState extends State<NutritionPage> {
     if (_formulationFoodKeys.isEmpty) {
       return;
     }
+    var clientName = _loadedClientName ?? '';
     var name = _loadedFormulationName ?? '';
-    final selectedName = await showDialog<String>(
+    final savedData = await showDialog<(String, String)>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           title: const Text('Salvar formulação'),
           content: SizedBox(
             width: 440,
-            child: TextFormField(
-              autofocus: true,
-              initialValue: name,
-              maxLength: 80,
-              decoration: const InputDecoration(
-                labelText: 'Nome da formulação',
-                hintText: 'Ex.: Dieta de confinamento - lote 01',
-              ),
-              onChanged: (value) => setDialogState(() => name = value),
-              onFieldSubmitted: (value) {
-                if (value.trim().isNotEmpty) {
-                  Navigator.of(dialogContext).pop(value.trim());
-                }
-              },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  autofocus: true,
+                  initialValue: clientName,
+                  maxLength: 80,
+                  decoration: const InputDecoration(
+                    labelText: 'Cliente',
+                    hintText: 'Ex.: Fazenda Boa Vista',
+                  ),
+                  onChanged: (value) =>
+                      setDialogState(() => clientName = value),
+                ),
+                TextFormField(
+                  initialValue: name,
+                  maxLength: 80,
+                  decoration: const InputDecoration(
+                    labelText: 'Nome da formulação',
+                    hintText: 'Ex.: Dieta de confinamento - lote 01',
+                  ),
+                  onChanged: (value) => setDialogState(() => name = value),
+                  onFieldSubmitted: (value) {
+                    if (clientName.trim().isNotEmpty &&
+                        value.trim().isNotEmpty) {
+                      Navigator.of(dialogContext).pop(
+                        (clientName.trim(), value.trim()),
+                      );
+                    }
+                  },
+                ),
+              ],
             ),
           ),
           actions: [
@@ -584,35 +649,42 @@ class _NutritionPageState extends State<NutritionPage> {
               child: const Text('Cancelar'),
             ),
             FilledButton(
-              onPressed: name.trim().isEmpty
+              onPressed: clientName.trim().isEmpty || name.trim().isEmpty
                   ? null
-                  : () => Navigator.of(dialogContext).pop(name.trim()),
+                  : () => Navigator.of(dialogContext).pop(
+                        (clientName.trim(), name.trim()),
+                      ),
               child: const Text('Salvar'),
             ),
           ],
         ),
       ),
     );
-    if (selectedName == null || !mounted) {
+    if (savedData == null || !mounted) {
       return;
     }
+    final selectedClient = savedData.$1;
+    final selectedName = savedData.$2;
 
     try {
       final loadedId = _loadedFormulationId;
       if (loadedId == null) {
         await _formulationRepository.save(
+          clientName: selectedClient,
           name: selectedName,
           payload: _buildFormulationProfile(),
         );
       } else {
         await _formulationRepository.update(
           id: loadedId,
+          clientName: selectedClient,
           name: selectedName,
           payload: _buildFormulationProfile(),
         );
       }
       if (mounted) {
         setState(() {
+          _loadedClientName = selectedClient;
           _loadedFormulationName = selectedName;
           _feedbackMessage = 'Formulação "$selectedName" salva.';
           _feedbackIsError = false;
@@ -642,6 +714,16 @@ class _NutritionPageState extends State<NutritionPage> {
       return;
     }
     if (!mounted) return;
+
+    Map<String, List<SavedFormulation>> groupedFormulations() {
+      final groups = <String, List<SavedFormulation>>{};
+      for (final formulation in formulations) {
+        groups
+            .putIfAbsent(formulation.clientName, () => <SavedFormulation>[])
+            .add(formulation);
+      }
+      return groups;
+    }
 
     final selected = await showDialog<SavedFormulation>(
       context: context,
@@ -682,40 +764,58 @@ class _NutritionPageState extends State<NutritionPage> {
                         ? const Center(
                             child: Text('Nenhuma formulação salva.'),
                           )
-                        : ListView.separated(
-                            itemCount: formulations.length,
-                            separatorBuilder: (_, __) =>
-                                const Divider(height: 1),
+                        : ListView.builder(
+                            itemCount: groupedFormulations().length,
                             itemBuilder: (context, index) {
-                              final formulation = formulations[index];
-                              return ListTile(
-                                leading: const CircleAvatar(
-                                  child: Icon(Icons.pie_chart_outline),
-                                ),
-                                title: Text(formulation.name),
-                                subtitle: Text(
-                                  'Salva em ${_formatSavedDate(formulation.updatedAt)}',
-                                ),
-                                onTap: () => Navigator.of(dialogContext)
-                                    .pop(formulation),
-                                trailing: IconButton(
-                                  tooltip: 'Excluir ${formulation.name}',
-                                  icon: const Icon(Icons.delete_outline),
-                                  onPressed: () async {
-                                    final confirmed =
-                                        await _confirmDeleteFormulation(
-                                      dialogContext,
-                                      formulation.name,
+                              final groups = groupedFormulations();
+                              final client = groups.keys.elementAt(index);
+                              final clientFormulations = groups[client]!;
+                              return Card(
+                                margin: const EdgeInsets.only(bottom: 8),
+                                child: ExpansionTile(
+                                  leading: const Icon(Icons.folder_outlined),
+                                  title: Text(client),
+                                  subtitle: Text(
+                                    '${clientFormulations.length} formulação${clientFormulations.length == 1 ? '' : 'ões'}',
+                                  ),
+                                  children:
+                                      clientFormulations.map((formulation) {
+                                    return ListTile(
+                                      contentPadding: const EdgeInsets.only(
+                                        left: 24,
+                                        right: 12,
+                                      ),
+                                      leading: const Icon(
+                                        Icons.pie_chart_outline,
+                                      ),
+                                      title: Text(formulation.name),
+                                      subtitle: Text(
+                                        'Salva em ${_formatSavedDate(formulation.updatedAt)}',
+                                      ),
+                                      onTap: () => Navigator.of(dialogContext)
+                                          .pop(formulation),
+                                      trailing: IconButton(
+                                        tooltip: 'Excluir ${formulation.name}',
+                                        icon: const Icon(Icons.delete_outline),
+                                        onPressed: () async {
+                                          final confirmed =
+                                              await _confirmDeleteFormulation(
+                                            dialogContext,
+                                            formulation.name,
+                                          );
+                                          if (!confirmed) return;
+                                          await _formulationRepository
+                                              .delete(formulation.id);
+                                          formulations =
+                                              await _formulationRepository
+                                                  .list();
+                                          if (dialogContext.mounted) {
+                                            setDialogState(() {});
+                                          }
+                                        },
+                                      ),
                                     );
-                                    if (!confirmed) return;
-                                    await _formulationRepository
-                                        .delete(formulation.id);
-                                    formulations =
-                                        await _formulationRepository.list();
-                                    if (dialogContext.mounted) {
-                                      setDialogState(() {});
-                                    }
-                                  },
+                                  }).toList(growable: false),
                                 ),
                               );
                             },
@@ -733,6 +833,7 @@ class _NutritionPageState extends State<NutritionPage> {
     _applyFormulationProfile(selected.payload);
     _calculate(showValidationError: false);
     setState(() {
+      _loadedClientName = selected.clientName;
       _loadedFormulationId = selected.id;
       _loadedFormulationName = selected.name;
       _feedbackMessage = 'Formulação "${selected.name}" carregada.';
@@ -962,6 +1063,7 @@ class _NutritionPageState extends State<NutritionPage> {
     _purpose = NutritionPurpose.corte;
     _category = NutritionCategory.maleNotCastrated;
     _productionSystem = NutritionProductionSystem.pasture;
+    _isFinalDiet = true;
     _initialWeightController.text = '400';
     _finalWeightController.text = '550';
     _dailyGainController.text = '1,3';
@@ -1003,9 +1105,9 @@ class _NutritionPageState extends State<NutritionPage> {
       _controller('${food.key}Salinomycin').text = food.salinomycinMgKg;
       _controller('${food.key}Starch').text = food.starchPct;
       _controller('${food.key}VitaminA').text = food.vitaminAUiKg;
-      _controller('${food.key}Mixer1DailyKg').text = food.mixer1DailyKg;
-      _controller('${food.key}Mixer2DailyKg').text = food.mixer2DailyKg;
-      _controller('${food.key}Mixer3DailyKg').text = food.mixer3DailyKg;
+      _controller('${food.key}Mixer1DailyKg').text = '';
+      _controller('${food.key}Mixer2DailyKg').text = '';
+      _controller('${food.key}Mixer3DailyKg').text = '';
       for (final column in _customFoodColumns) {
         _controller(_customFoodControllerKey(food.key, column.key)).text =
             food.customValues[column.key] ?? '';
@@ -1119,6 +1221,7 @@ class _NutritionPageState extends State<NutritionPage> {
       'purpose': _purpose.name,
       'category': _category.name,
       'productionSystem': _productionSystem.name,
+      'dietStage': _isFinalDiet ? 'final' : 'adaptation',
       'initialWeightKg': _initialWeightController.text,
       'finalWeightKg': _finalWeightController.text,
       'dailyGainKg': _dailyGainController.text,
@@ -1141,6 +1244,7 @@ class _NutritionPageState extends State<NutritionPage> {
           entrada['productionSystem'],
         ) ??
         _productionSystem;
+    _isFinalDiet = entrada['dietStage'] != 'adaptation';
     _setText(_initialWeightController, entrada['initialWeightKg']);
     _setText(_finalWeightController, entrada['finalWeightKg']);
     _setText(_dailyGainController, entrada['dailyGainKg']);

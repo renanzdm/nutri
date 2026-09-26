@@ -11,6 +11,7 @@ class _FoodsTab extends StatefulWidget {
     required this.controllerFor,
     required this.onAddFood,
     required this.onAddColumn,
+    required this.onRemoveColumn,
   });
 
   final List<EditableFood> foods;
@@ -18,6 +19,7 @@ class _FoodsTab extends StatefulWidget {
   final TextEditingController Function(String key) controllerFor;
   final Future<void> Function() onAddFood;
   final Future<void> Function() onAddColumn;
+  final Future<void> Function(FoodCustomColumn column) onRemoveColumn;
 
   @override
   State<_FoodsTab> createState() => _FoodsTabState();
@@ -59,6 +61,29 @@ class _FoodsTabState extends State<_FoodsTab> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Row(
+            children: [
+              Text(
+                'Página ${_page + 1} de $pageCount',
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+              ),
+              const Spacer(),
+              IconButton.outlined(
+                onPressed: _page == 0 ? null : () => setState(() => _page -= 1),
+                tooltip: 'Página anterior',
+                icon: const Icon(Icons.chevron_left),
+              ),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                onPressed: _page >= pageCount - 1 ? null : () => setState(() => _page += 1),
+                tooltip: 'Próxima página',
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
           Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -151,63 +176,66 @@ class _FoodsTabState extends State<_FoodsTab> {
             )
           else
             _FoodTable(
-              columns: [
-                'Alimento',
-                'Grupo',
-                'MS %',
-                'NDT %',
-                'PB %',
-                'PDR % PB',
-                'PDR % MS',
-                'FDN %',
-                'FDNfe % FDN',
-                'FDNfe % MS',
-                'EE %',
-                'Amido %',
-                'Cálcio (Ca) g/kg',
-                'Fósforo (P) g/kg',
-                'Potássio (K) g/kg',
-                'Enxofre (S) g/kg',
-                'Sódio (Na) g/kg',
-                'Magnésio (Mg) g/kg',
-                'Cobalto (Co) mg/kg',
-                'Cobre (Cu) mg/kg',
-                'Iodo (I) mg/kg',
-                'Manganês (Mn) mg/kg',
-                'Selênio (Se) mg/kg',
-                'Zinco (Zn) mg/kg',
-                'Cromo (Cr) mg/kg',
-                'Monensina (mg/kg)',
-                'Virginiamicina (mg/kg)',
-                'Salinomicina (mg/kg)',
-                'Vitamina A (UI/kg)',
-                ...widget.customColumns.map((column) => column.header),
+              dataColumns: [
+                ...[
+                  'Alimento',
+                  'Grupo',
+                  'Preço kg MO',
+                  'MS %',
+                  'NDT %',
+                  'PB %',
+                  'PDR % PB',
+                  'PDR % MS',
+                  'FDN %',
+                  'FDNfe % FDN',
+                  'FDNfe % MS',
+                  'EE %',
+                  'Amido %',
+                  'Cálcio (Ca) g/kg',
+                  'Fósforo (P) g/kg',
+                  'Potássio (K) g/kg',
+                  'Enxofre (S) g/kg',
+                  'Sódio (Na) g/kg',
+                  'Magnésio (Mg) g/kg',
+                  'Cobalto (Co) mg/kg',
+                  'Cobre (Cu) mg/kg',
+                  'Iodo (I) mg/kg',
+                  'Manganês (Mn) mg/kg',
+                  'Selênio (Se) mg/kg',
+                  'Zinco (Zn) mg/kg',
+                  'Cromo (Cr) mg/kg',
+                  'Monensina (mg/kg)',
+                  'Virginiamicina (mg/kg)',
+                  'Salinomicina (mg/kg)',
+                  'Vitamina A (UI/kg)',
+                ].map((column) => DataColumn(label: Text(column))),
+                ...widget.customColumns.map(
+                  (column) => DataColumn(
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(column.header),
+                        IconButton(
+                          onPressed: () => widget.onRemoveColumn(column),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            size: 20,
+                            color: Colors.red,
+                          ),
+                          tooltip: 'Remover coluna',
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 35,
+                            minHeight: 35,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
               rows: visibleFoods.map(_buildFoodRow).toList(growable: false),
             ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Text(
-                'Página ${_page + 1} de $pageCount',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-              ),
-              const Spacer(),
-              IconButton.outlined(
-                onPressed: _page == 0 ? null : () => setState(() => _page -= 1),
-                tooltip: 'Página anterior',
-                icon: const Icon(Icons.chevron_left),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                onPressed: _page >= pageCount - 1 ? null : () => setState(() => _page += 1),
-                tooltip: 'Próxima página',
-                icon: const Icon(Icons.chevron_right),
-              ),
-            ],
-          ),
         ],
       ),
     );
@@ -216,6 +244,7 @@ class _FoodsTabState extends State<_FoodsTab> {
   List<Widget> _buildFoodRow(EditableFood food) => [
         Text(food.name),
         Text(food.category),
+        _field(food, 'Price'),
         _field(food, 'DryMatter'),
         _field(food, 'Tdn'),
         _field(food, 'Protein'),

@@ -20,10 +20,7 @@ extension _RentabilityTabBuilder on _NutritionPageState {
         Align(
           alignment: Alignment.centerRight,
           child: FilledButton.icon(
-            onPressed:
-                result.snapshot.formulation.foodRows.isEmpty || _exportingPdf
-                    ? null
-                    : _exportPdf,
+            onPressed: result.snapshot.formulation.foodRows.isEmpty || _exportingPdf ? null : _exportPdf,
             icon: _exportingPdf
                 ? const SizedBox.square(
                     dimension: 16,
@@ -36,8 +33,7 @@ extension _RentabilityTabBuilder on _NutritionPageState {
         const SizedBox(height: 12),
         _SectionCard(
           title: 'Desempenho do lote',
-          subtitle:
-              'Pesos, rendimento e duração usados no resultado econômico.',
+          subtitle: 'Pesos, rendimento e duração usados no resultado econômico.',
           child: Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -88,8 +84,7 @@ extension _RentabilityTabBuilder on _NutritionPageState {
         const SizedBox(height: 16),
         _SectionCard(
           title: 'Custos',
-          subtitle:
-              'Os valores diários são projetados para todo o período de engorda.',
+          subtitle: 'Os valores diários são projetados para todo o período de engorda.',
           child: Wrap(
             spacing: 12,
             runSpacing: 12,
@@ -115,7 +110,7 @@ extension _RentabilityTabBuilder on _NutritionPageState {
                 suffix: 'R\$/@',
               ),
               _MetricCard(
-                label: 'Custo boi magro',
+                label: 'Preço boi magro',
                 value: value('custoBoiMagro'),
                 suffix: 'R\$',
               ),

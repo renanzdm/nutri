@@ -247,6 +247,7 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
   Widget build(BuildContext context) {
     return Scrollbar(
       controller: _horizontalScrollController,
+      thumbVisibility: true,
       notificationPredicate: (notification) =>
           notification.metrics.axis == Axis.horizontal,
       child: SingleChildScrollView(
@@ -263,7 +264,7 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
             ),
             const SizedBox(width: _gap),
             _MixerStageTable(
-              title: 'MISTURADOR 1 (CONCENTRADO)',
+              title: 'MISTURADOR 1',
               stageNumber: 1,
               foods: widget.foods,
               allocations: widget.allocations,
@@ -275,7 +276,7 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
             ),
             const SizedBox(width: _gap),
             _MixerStageTable(
-              title: 'MISTURADOR (VOLUMOSO)',
+              title: 'MISTURADOR 2',
               stageNumber: 2,
               foods: widget.foods,
               allocations: widget.allocations,
@@ -825,7 +826,7 @@ class _MixerDataCell extends StatelessWidget {
       alignment: data.align,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: color ?? Colors.white,
+        color: color ?? AppTheme.card,
         border: Border.all(color: AppTheme.line),
       ),
       child: data.child ??
@@ -873,7 +874,7 @@ class _MixerBodyCell extends StatelessWidget {
       alignment: align,
       padding: const EdgeInsets.symmetric(horizontal: 8),
       decoration: BoxDecoration(
-        color: color ?? Colors.white,
+        color: color ?? AppTheme.card,
         border: Border.all(color: AppTheme.line),
       ),
       child: Text(
@@ -932,7 +933,7 @@ class _MixerCapacityField extends StatelessWidget {
         decoration: InputDecoration(
           isDense: true,
           filled: true,
-          fillColor: Colors.white,
+          fillColor: AppTheme.cardAlt,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 4,
             vertical: 5,
@@ -974,8 +975,8 @@ class _MixerSpacerRow extends StatelessWidget {
 class _MixerSpreadsheetColors {
   static const title = AppTheme.accentSoft;
   static const header = AppTheme.cardAlt;
-  static const group = Color(0xFFEDE7DD);
-  static const previous = Color(0xFFE8F0E7);
+  static const group = Color(0xFF263B28);
+  static const previous = Color(0xFF1A3021);
 }
 
 class _MixerFoodGroup {
@@ -995,9 +996,8 @@ List<_MixerFoodGroup> _groupFoods(List<EditableFood> foods) {
       .toList(growable: false);
 }
 
-Color _rowColor(int index) => index.isEven
-    ? Colors.white
-    : _MixerSpreadsheetColors.header.withOpacity(0.42);
+Color _rowColor(int index) =>
+    index.isEven ? AppTheme.card : _MixerSpreadsheetColors.header;
 
 double _parseMixerNumber(String value) {
   final trimmed = value.trim();

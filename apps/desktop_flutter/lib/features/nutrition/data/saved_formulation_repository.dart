@@ -8,6 +8,7 @@ import '../domain/editable_food.dart';
 class SavedFormulation {
   const SavedFormulation({
     required this.id,
+    this.clientName = 'Sem cliente',
     required this.name,
     required this.createdAt,
     required this.updatedAt,
@@ -15,6 +16,7 @@ class SavedFormulation {
   });
 
   final int id;
+  final String clientName;
   final String name;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -23,12 +25,14 @@ class SavedFormulation {
 
 abstract interface class NutritionRepository {
   Future<int> save({
+    String clientName = 'Sem cliente',
     required String name,
     required Map<String, Object?> payload,
   });
 
   Future<void> update({
     required int id,
+    String clientName = 'Sem cliente',
     required String name,
     required Map<String, Object?> payload,
   });
@@ -67,6 +71,7 @@ class SavedFormulationRepository implements NutritionRepository {
 
   @override
   Future<int> save({
+    String clientName = 'Sem cliente',
     required String name,
     required Map<String, Object?> payload,
   }) async {
@@ -74,6 +79,8 @@ class SavedFormulationRepository implements NutritionRepository {
     final now = DateTime.now().toUtc().toIso8601String();
     return database.insert('formulations', {
       'name': name.trim(),
+      'client_name':
+          clientName.trim().isEmpty ? 'Sem cliente' : clientName.trim(),
       'created_at': now,
       'updated_at': now,
       'payload_json': jsonEncode(payload),
@@ -93,6 +100,7 @@ class SavedFormulationRepository implements NutritionRepository {
   @override
   Future<void> update({
     required int id,
+    String clientName = 'Sem cliente',
     required String name,
     required Map<String, Object?> payload,
   }) async {
@@ -101,6 +109,8 @@ class SavedFormulationRepository implements NutritionRepository {
       'formulations',
       {
         'name': name.trim(),
+        'client_name':
+            clientName.trim().isEmpty ? 'Sem cliente' : clientName.trim(),
         'updated_at': DateTime.now().toUtc().toIso8601String(),
         'payload_json': jsonEncode(payload),
       },
@@ -165,11 +175,12 @@ class SavedFormulationRepository implements NutritionRepository {
     final database = await _databaseFactory.openDatabase(
       databasePath,
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         onCreate: (database, version) async {
           await database.execute('''
 CREATE TABLE formulations (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_name TEXT NOT NULL DEFAULT 'Sem cliente',
   name TEXT NOT NULL,
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
@@ -185,6 +196,11 @@ CREATE TABLE formulations (
         onUpgrade: (database, oldVersion, newVersion) async {
           if (oldVersion < 2) {
             await _createCustomFoodsTable(database);
+          }
+          if (oldVersion < 3) {
+            await database.execute(
+              "ALTER TABLE formulations ADD COLUMN client_name TEXT NOT NULL DEFAULT 'Sem cliente'",
+            );
           }
         },
       ),
@@ -248,6 +264,7 @@ CREATE TABLE custom_foods (
     }
     return SavedFormulation(
       id: row['id']! as int,
+      clientName: row['client_name']?.toString() ?? 'Sem cliente',
       name: row['name']! as String,
       createdAt: DateTime.parse(row['created_at']! as String).toLocal(),
       updatedAt: DateTime.parse(row['updated_at']! as String).toLocal(),

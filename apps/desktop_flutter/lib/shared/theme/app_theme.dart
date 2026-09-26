@@ -3,26 +3,33 @@ import 'package:flutter/material.dart';
 class AppTheme {
   const AppTheme._();
 
-  static const background = Color(0xFFF5F0E3);
-  static const backgroundAlt = Color(0xFFE8DFC7);
-  static const card = Color(0xFFFFFBF3);
-  static const cardAlt = Color(0xFFF6EEDC);
-  static const foreground = Color(0xFF243126);
-  static const muted = Color(0xFF68735F);
-  static const accent = Color(0xFF355C3A);
-  static const accentStrong = Color(0xFF24452A);
-  static const accentSoft = Color(0xFFD9E5D3);
-  static const soil = Color(0xFF866247);
-  static const soilSoft = Color(0xFFE8D7C8);
-  static const line = Color(0x3A355C3A);
+  // Brand palette inspired by the reference: forest green, black and antique gold.
+  static const background = Color(0xFF080B08);
+  static const backgroundAlt = Color(0xFF101A12);
+  static const card = Color(0xFF122017);
+  static const cardAlt = Color(0xFF1C2D1E);
+  static const foreground = Color(0xFFF4E8CD);
+  static const muted = Color(0xFFB9AD91);
+  static const accent = Color(0xFFB88A2C);
+  static const accentStrong = Color(0xFFD3A849);
+  static const accentSoft = Color(0xFF3A321D);
+  static const gold = Color(0xFFC69A3B);
+  static const goldStrong = Color(0xFFE0B75B);
+  static const goldSoft = Color(0xFF3A3019);
+  static const soil = Color(0xFF756044);
+  static const soilSoft = Color(0xFF30291B);
+  static const line = Color(0x665D713F);
 
   static ThemeData light() {
     return ThemeData(
       colorScheme: ColorScheme.fromSeed(
         seedColor: accent,
-        brightness: Brightness.light,
-        primary: accent,
-        secondary: accentStrong,
+        brightness: Brightness.dark,
+        primary: gold,
+        onPrimary: Color(0xFF181207),
+        secondary: accent,
+        onSecondary: Color(0xFF181207),
+        tertiary: accentStrong,
         surface: card,
       ),
       useMaterial3: true,
@@ -70,9 +77,9 @@ class AppTheme {
       navigationRailTheme: const NavigationRailThemeData(
         backgroundColor: Colors.transparent,
         indicatorColor: accentSoft,
-        selectedIconTheme: IconThemeData(color: accent),
+        selectedIconTheme: IconThemeData(color: goldStrong),
         selectedLabelTextStyle: TextStyle(
-          color: accent,
+          color: goldStrong,
           fontWeight: FontWeight.w700,
           letterSpacing: 0,
         ),
@@ -81,7 +88,7 @@ class AppTheme {
       ),
       inputDecorationTheme: const InputDecorationTheme(
         filled: true,
-        fillColor: Color(0xFFFBF7EE),
+        fillColor: Color(0xFF0F1811),
         isDense: true,
         labelStyle: TextStyle(color: muted),
         border: OutlineInputBorder(
@@ -99,8 +106,8 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: accent,
-          foregroundColor: Colors.white,
+          backgroundColor: gold,
+          foregroundColor: Color(0xFF181207),
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(999)),
           ),
@@ -109,8 +116,8 @@ class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          foregroundColor: muted,
-          side: const BorderSide(color: line),
+          foregroundColor: goldStrong,
+          side: const BorderSide(color: gold),
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(999)),
           ),
@@ -118,17 +125,25 @@ class AppTheme {
         ),
       ),
       tabBarTheme: const TabBarTheme(
-        labelColor: accent,
+        labelColor: goldStrong,
         unselectedLabelColor: muted,
-        indicatorColor: accent,
+        indicatorColor: gold,
         dividerColor: Colors.transparent,
         indicatorSize: TabBarIndicatorSize.tab,
-        labelStyle: TextStyle(fontWeight: FontWeight.w700, letterSpacing: 0),
-        unselectedLabelStyle: TextStyle(letterSpacing: 0),
+        labelStyle: TextStyle(
+          fontWeight: FontWeight.w800,
+          letterSpacing: 0,
+          fontSize: 14,
+        ),
+        unselectedLabelStyle: TextStyle(
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0,
+          fontSize: 14,
+        ),
       ),
       dividerTheme: const DividerThemeData(color: line, thickness: 1),
       dataTableTheme: const DataTableThemeData(
-        headingRowColor: WidgetStatePropertyAll(Color(0xFFF3EAD7)),
+        headingRowColor: WidgetStatePropertyAll(cardAlt),
         dataRowColor: WidgetStatePropertyAll(card),
         headingTextStyle: TextStyle(
           color: muted,

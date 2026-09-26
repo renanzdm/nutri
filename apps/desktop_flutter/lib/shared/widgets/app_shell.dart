@@ -22,9 +22,9 @@ class AppShell extends StatelessWidget {
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color(0xFFF7F1E4),
+              Color(0xFF182719),
               AppTheme.background,
-              Color(0xFFE5DBC6),
+              Color(0xFF050705),
             ],
           ),
         ),
@@ -50,7 +50,7 @@ class AppShell extends StatelessWidget {
                         border: Border.all(color: AppTheme.line),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0x1A483A1F),
+                            color: Color(0x4DB88A2C),
                             blurRadius: 60,
                             offset: Offset(0, 18),
                           ),

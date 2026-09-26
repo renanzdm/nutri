@@ -27,6 +27,7 @@ class InMemoryNutritionRepository implements NutritionRepository {
 
   @override
   Future<int> save({
+    String clientName = 'Sem cliente',
     required String name,
     required Map<String, Object?> payload,
   }) async {
@@ -35,6 +36,7 @@ class InMemoryNutritionRepository implements NutritionRepository {
     _formulations.add(
       SavedFormulation(
         id: id,
+        clientName: clientName,
         name: name,
         createdAt: now,
         updatedAt: now,
@@ -47,6 +49,7 @@ class InMemoryNutritionRepository implements NutritionRepository {
   @override
   Future<void> update({
     required int id,
+    String clientName = 'Sem cliente',
     required String name,
     required Map<String, Object?> payload,
   }) async {
@@ -56,6 +59,7 @@ class InMemoryNutritionRepository implements NutritionRepository {
     final current = _formulations[index];
     _formulations[index] = SavedFormulation(
       id: id,
+      clientName: clientName,
       name: name,
       createdAt: current.createdAt,
       updatedAt: DateTime.now(),

@@ -7,6 +7,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
       subtitle:
           'Parâmetros do animal, desempenho esperado e referências de mercado.',
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Wrap(
@@ -14,7 +15,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
             runSpacing: 16,
             children: [
               _EntradaGroup(
-                icon: Icons.pets_rounded,
+                icon: FontAwesomeIcons.cow,
                 title: 'Animal',
                 description:
                     'Defina o perfil básico do lote e o sistema de produção.',
@@ -22,6 +23,37 @@ extension _EntradaTabBuilder on _NutritionPageState {
                   spacing: 12,
                   runSpacing: 12,
                   children: [
+                    SizedBox(
+                      width: 300,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Estágio da dieta'),
+                          const SizedBox(height: 6),
+                          SegmentedButton<bool>(
+                            segments: const [
+                              ButtonSegment<bool>(
+                                value: false,
+                                label: Text('Adaptação'),
+                              ),
+                              ButtonSegment<bool>(
+                                value: true,
+                                label: Text('Final'),
+                              ),
+                            ],
+                            selected: {_isFinalDiet},
+                            onSelectionChanged: (selection) {
+                              if (selection.isNotEmpty) {
+                                _changeDietStage(selection.first);
+                              }
+                            },
+                            style: ButtonStyle(
+                              visualDensity: VisualDensity.compact,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     _DropdownField<NutritionBreed>(
                       label: 'Raça',
                       value: _breed,
@@ -55,7 +87,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
                 ),
               ),
               _EntradaGroup(
-                icon: Icons.monitor_weight_outlined,
+                icon: Icons.pie_chart_outline,
                 title: 'Peso e ganho',
                 description:
                     'Metas biológicas da dieta para o período de engorda.',
@@ -83,7 +115,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
                 ),
               ),
               _EntradaGroup(
-                icon: Icons.account_balance_wallet_outlined,
+                icon: Icons.attach_money_outlined,
                 title: 'Mercado e custo',
                 description:
                     'Premissas economicas para calcular margem e resultado.',
@@ -180,19 +212,21 @@ class _EntradaGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 420,
+      width: 300,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.68),
+          color: AppTheme.card,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(color: AppTheme.line),
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
                     height: 38,

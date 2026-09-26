@@ -79,13 +79,13 @@ class NutritionPdfReport {
             ),
           ]),
           pw.SizedBox(height: 20),
-          _sectionTitle('Resumo da formulação'),
+          _sectionTitle('Composição da dieta'),
           _summaryGrid([
             (
               'Total da dieta em MS',
               _percent(formulation.totalDietDryMatterPct),
             ),
-            ('Diferença para 100%', _percent(formulation.dietDifferencePct)),
+            ..._dietDifferenceSummary(formulation.dietDifferencePct),
             (
               'Consumo de matéria seca',
               _nullableMeasure(formulation.dryMatterIntakeKg, 'kg/dia'),
@@ -107,10 +107,23 @@ class NutritionPdfReport {
             foodCategories: foodCategories,
           ),
           pw.SizedBox(height: 20),
-          _sectionTitle('Indicadores nutricionais'),
+          _sectionTitle('Previsão de consumo de ingredientes'),
+          _consumptionTable(
+            formulation,
+            foodNames: foodNames,
+            foodCategories: foodCategories,
+          ),
+          pw.SizedBox(height: 20),
+          _sectionTitle('Níveis nutricionais'),
           _nutritionTable(formulation),
           pw.SizedBox(height: 20),
-          _sectionTitle('Rentabilidade'),
+          _sectionTitle('Composição por misturador'),
+          _mixerTable(
+            snapshot.mixer,
+            foodNames: foodNames,
+          ),
+          pw.SizedBox(height: 20),
+          _sectionTitle('Desempenho'),
           _summaryGrid([
             (
               'Dias de engorda',
@@ -150,13 +163,13 @@ class NutritionPdfReport {
             width: double.infinity,
             padding: const pw.EdgeInsets.all(10),
             decoration: const pw.BoxDecoration(
-              color: PdfColor.fromInt(0xfff6eedc),
+              color: PdfColor.fromInt(0xff3a3019),
               borderRadius: pw.BorderRadius.all(pw.Radius.circular(5)),
             ),
             child: pw.Text(
               'Este relatório resume os parâmetros informados e os cálculos do cenário atual. Revise a formulação antes de utilizá-la na operação.',
               style:
-                  const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey700),
+                  const pw.TextStyle(fontSize: 8.5, color: PdfColors.grey300),
             ),
           ),
         ],
@@ -171,7 +184,7 @@ class NutritionPdfReport {
       width: double.infinity,
       padding: const pw.EdgeInsets.all(18),
       decoration: const pw.BoxDecoration(
-        color: PdfColor.fromInt(0xff355c3a),
+        color: PdfColor.fromInt(0xffb88a2c),
         borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
       ),
       child: pw.Row(
@@ -222,7 +235,7 @@ class NutritionPdfReport {
       child: pw.Text(
         'NUTRIBOVINOS - FORMULAÇÃO E RENTABILIDADE',
         style: pw.TextStyle(
-          color: const PdfColor.fromInt(0xff355c3a),
+          color: const PdfColor.fromInt(0xffb88a2c),
           fontSize: 8,
           fontWeight: pw.FontWeight.bold,
           letterSpacing: 1.2,
@@ -237,7 +250,7 @@ class NutritionPdfReport {
       child: pw.Text(
         title.toUpperCase(),
         style: pw.TextStyle(
-          color: const PdfColor.fromInt(0xff355c3a),
+          color: const PdfColor.fromInt(0xffb88a2c),
           fontSize: 11,
           fontWeight: pw.FontWeight.bold,
           letterSpacing: 1.1,
@@ -256,7 +269,7 @@ class NutritionPdfReport {
               width: 168,
               padding: const pw.EdgeInsets.all(9),
               decoration: pw.BoxDecoration(
-                color: const PdfColor.fromInt(0xfff6eedc),
+                color: const PdfColor.fromInt(0xff3a3019),
                 border: pw.Border.all(color: PdfColors.grey300, width: 0.5),
                 borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
               ),
@@ -267,7 +280,7 @@ class NutritionPdfReport {
                     entry.$1,
                     style: const pw.TextStyle(
                       fontSize: 7.5,
-                      color: PdfColors.grey700,
+                      color: PdfColors.grey300,
                     ),
                   ),
                   pw.SizedBox(height: 3),
@@ -276,6 +289,7 @@ class NutritionPdfReport {
                     style: pw.TextStyle(
                       fontSize: 10,
                       fontWeight: pw.FontWeight.bold,
+                      color: PdfColors.white,
                     ),
                   ),
                 ],
@@ -354,6 +368,64 @@ class NutritionPdfReport {
     );
   }
 
+  pw.Widget _consumptionTable(
+    FormulationSnapshot formulation, {
+    required Map<String, String> foodNames,
+    required Map<String, String> foodCategories,
+  }) {
+    return _table(
+      const ['Ingrediente', 'Grupo', 'Consumo kg MS/dia', 'Consumo kg MO/dia'],
+      formulation.foodRows
+          .map(
+            (row) => [
+              foodNames[row.foodKey] ?? row.foodKey,
+              foodCategories[row.foodKey] ?? '--',
+              _nullableNumber(row.dryMatterIntakeKgPerDay),
+              _nullableNumber(row.originalMatterIntakeKgPerDay),
+            ],
+          )
+          .toList(growable: false),
+      columnWidths: const {
+        0: pw.FlexColumnWidth(2.1),
+        1: pw.FlexColumnWidth(1.2),
+      },
+    );
+  }
+
+  pw.Widget _mixerTable(
+    MixerSnapshot mixer, {
+    required Map<String, String> foodNames,
+  }) {
+    final rows = <List<String>>[];
+    for (final stage in [mixer.stage1, mixer.stage2, mixer.stage3]) {
+      for (final row in stage.rows) {
+        rows.add([
+          stage.name,
+          row.isPreviousMix ? row.label : (foodNames[row.key] ?? row.label),
+          _measure(row.dailyKg, 'kg/dia'),
+          _measure(row.batchKg, 'kg'),
+          _percent(row.batchShare),
+        ]);
+      }
+    }
+
+    if (rows.isEmpty) {
+      return pw.Text(
+        'Nenhuma composição de misturador informada.',
+        style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+      );
+    }
+
+    return _table(
+      const ['Misturador', 'Ingrediente', 'Consumo diário', 'Lote', 'Part.'],
+      rows,
+      columnWidths: const {
+        0: pw.FlexColumnWidth(1.6),
+        1: pw.FlexColumnWidth(1.7),
+      },
+    );
+  }
+
   pw.Widget _table(
     List<String> headers,
     List<List<String>> rows, {
@@ -377,7 +449,7 @@ class NutritionPdfReport {
       children: [
         pw.TableRow(
           decoration: const pw.BoxDecoration(
-            color: PdfColor.fromInt(0xff355c3a),
+            color: PdfColor.fromInt(0xffb88a2c),
           ),
           children:
               headers.map((header) => cell(header, header: true)).toList(),
@@ -434,6 +506,18 @@ class NutritionPdfReport {
 
   static String _mapPercent(Map<String, Object?> values, String key) =>
       _percent(_asDouble(values[key]));
+
+  static List<(String, String)> _dietDifferenceSummary(double? difference) {
+    if (difference == null) {
+      return [('Situação da dieta', '--')];
+    }
+    if (difference.abs() < 0.0001) {
+      return [('Situação da dieta', 'Dieta completa')];
+    }
+
+    final label = difference > 0 ? 'Falta para 100%' : 'Excedente da dieta';
+    return [(label, _percent(difference.abs()))];
+  }
 
   static double? _asDouble(Object? value) =>
       value is num ? value.toDouble() : null;

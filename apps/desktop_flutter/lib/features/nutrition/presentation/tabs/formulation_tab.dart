@@ -73,7 +73,10 @@ extension _FormulationTabBuilder on _NutritionPageState {
               ),
             ),
             const SizedBox(height: 16),
-            _FormulationResultsPanel(formulation: formulation),
+            _FormulationResultsPanel(
+              formulation: formulation,
+              isFinalDiet: _isFinalDiet,
+            ),
           ],
         ],
       ),
@@ -141,9 +144,7 @@ extension _FormulationTabBuilder on _NutritionPageState {
       (total, food) =>
           total + (formulationRows[food.key]?.dietDryMatterPct ?? 0),
     );
-    if (totalParticipation > 1) {
-      rows.add(_formulationDifferenceRow(totalParticipation - 1));
-    }
+    rows.add(_formulationDifferenceRow(1 - totalParticipation));
     return rows;
   }
 
@@ -192,15 +193,23 @@ extension _FormulationTabBuilder on _NutritionPageState {
     ];
   }
 
+  String _differenceLabel(double difference) {
+    if (difference.abs() < 0.0001) {
+      return 'Dieta completa';
+    }
+    return difference < 0 ? 'Excedente da dieta' : 'Falta para 100%';
+  }
+
   List<Widget> _formulationDifferenceRow(double difference) => [
         const Text(
           'Diferença da dieta',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
-        const Text('Acima de 100%'),
+        Text(_differenceLabel(difference)),
         const SizedBox.shrink(),
         const SizedBox.shrink(),
-        _ReadOnlyValueCell(value: difference, suffix: '%', multiplier: 100),
+        _ReadOnlyValueCell(
+            value: difference.abs(), suffix: '%', multiplier: 100),
         const SizedBox.shrink(),
         const SizedBox.shrink(),
         const SizedBox.shrink(),
@@ -363,9 +372,13 @@ class _EmptyFormulation extends StatelessWidget {
 }
 
 class _FormulationResultsPanel extends StatelessWidget {
-  const _FormulationResultsPanel({required this.formulation});
+  const _FormulationResultsPanel({
+    required this.formulation,
+    required this.isFinalDiet,
+  });
 
   final FormulationSnapshot? formulation;
+  final bool isFinalDiet;
 
   @override
   Widget build(BuildContext context) {
@@ -373,12 +386,13 @@ class _FormulationResultsPanel extends StatelessWidget {
       return const SizedBox.shrink();
     }
 
-    final rows = _nutritionReferences.map((reference) {
+    final rows = _nutritionReferences.where((reference) {
       final level = _currentValue(formulation!, reference);
-      final finalTarget = reference.targetFor(formulation!, isFinal: true);
-      final adaptationTarget =
-          reference.targetFor(formulation!, isFinal: false);
-      final status = _statusFor(level, finalTarget, adaptationTarget);
+      return level != null && level != 0;
+    }).map((reference) {
+      final level = _currentValue(formulation!, reference);
+      final target = reference.targetFor(formulation!, isFinal: isFinalDiet);
+      final status = _statusFor(level, target);
 
       return [
         Text(reference.label),
@@ -388,12 +402,12 @@ class _FormulationResultsPanel extends StatelessWidget {
           multiplier: reference.multiplier,
         ),
         _ReferenceValueCell(
-          target: finalTarget,
+          target: target,
           unit: reference.unit,
           multiplier: reference.multiplier,
         ),
         _ReferenceValueCell(
-          target: adaptationTarget,
+          target: target,
           unit: reference.unit,
           multiplier: reference.multiplier,
         ),
@@ -413,6 +427,7 @@ class _FormulationResultsPanel extends StatelessWidget {
           'Adaptação',
           'Status',
         ],
+        hiddenColumnIndices: {isFinalDiet ? 3 : 2},
         rows: rows,
       ),
     );
@@ -431,33 +446,22 @@ class _FormulationResultsPanel extends StatelessWidget {
     return formulation[reference.valueKey];
   }
 
-  _NutritionStatus _statusFor(
-    double? level,
-    _NutritionTarget? finalTarget,
-    _NutritionTarget? adaptationTarget,
-  ) {
-    if (level == null) {
-      return _NutritionStatus.notApplicable;
+  _NutritionStatus _statusFor(double? level, _NutritionTarget? target) {
+    if (level == null || target == null) {
+      return _NutritionStatus.attention;
     }
 
-    if (finalTarget != null && finalTarget.matches(level)) {
+    if (target.matches(level)) {
       return _NutritionStatus.withinTarget;
     }
 
-    if (adaptationTarget != null && adaptationTarget.matches(level)) {
-      return _NutritionStatus.withinAdaptation;
-    }
-
-    final anchor = finalTarget ?? adaptationTarget;
-    if (anchor == null) {
-      return _NutritionStatus.notApplicable;
-    }
-
-    if (anchor.min != null && level < anchor.min!) {
+    final lowerBound = target.min ?? target.exact;
+    final upperBound = target.max ?? target.exact;
+    if (lowerBound != null && level < lowerBound) {
       return _NutritionStatus.belowTarget;
     }
 
-    if (anchor.max != null && level > anchor.max!) {
+    if (upperBound != null && level > upperBound) {
       return _NutritionStatus.aboveTarget;
     }
 
@@ -503,32 +507,32 @@ class _StatusCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = switch (status) {
       _NutritionStatus.withinTarget => (
-          background: const Color(0xFFDDEFD8),
-          foreground: AppTheme.accentStrong,
-          label: 'Dentro do final',
+          background: const Color(0xFF1D3B25),
+          foreground: const Color(0xFFAED6A7),
+          label: 'Dentro',
         ),
       _NutritionStatus.withinAdaptation => (
           background: AppTheme.soilSoft,
-          foreground: AppTheme.soil,
+          foreground: const Color(0xFFE2C98D),
           label: 'Dentro da adaptação',
         ),
       _NutritionStatus.belowTarget => (
-          background: const Color(0xFFF9DEDC),
-          foreground: const Color(0xFFB3261E),
+          background: const Color(0xFF4A211E),
+          foreground: const Color(0xFFFFB4AB),
           label: 'Abaixo',
         ),
       _NutritionStatus.aboveTarget => (
-          background: const Color(0xFFFCE8B2),
-          foreground: const Color(0xFF8A5A00),
+          background: const Color(0xFF4A3817),
+          foreground: const Color(0xFFFFD978),
           label: 'Acima',
         ),
       _NutritionStatus.attention => (
-          background: const Color(0xFFFCE8B2),
-          foreground: const Color(0xFF8A5A00),
+          background: const Color(0xFF4A3817),
+          foreground: const Color(0xFFFFD978),
           label: 'Atenção',
         ),
       _NutritionStatus.notApplicable => (
-          background: const Color(0xFFE6EAE4),
+          background: const Color(0xFF26302A),
           foreground: AppTheme.muted,
           label: 'Sem referência',
         ),
@@ -541,7 +545,7 @@ class _StatusCell extends StatelessWidget {
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
-        scheme.label,
+        _statusLabel(status),
         style: TextStyle(
           color: scheme.foreground,
           fontSize: 12,
@@ -650,7 +654,23 @@ enum _NutritionStatus {
   notApplicable,
 }
 
+String _statusLabel(_NutritionStatus status) => switch (status) {
+      _NutritionStatus.withinTarget => 'Dentro',
+      _NutritionStatus.belowTarget => 'Abaixo',
+      _NutritionStatus.aboveTarget => 'Acima',
+      _NutritionStatus.attention => 'Aten\u00e7\u00e3o',
+      _ => 'Aten\u00e7\u00e3o',
+    };
+
 const _nutritionReferences = [
+  _NutritionReference(
+    label: 'Amido',
+    valueKey: 'starchPct',
+    unit: '%',
+    multiplier: 100,
+    finalTarget: _NutritionTarget(max: 0.40),
+    adaptationTarget: _NutritionTarget(max: 0.25),
+  ),
   _NutritionReference(
     label: 'MS da dieta',
     valueKey: 'dietDryMatterPct',
@@ -826,14 +846,6 @@ const _nutritionReferences = [
     unit: 'ppm',
     finalTarget: _NutritionTarget(min: 12, max: 15),
     adaptationTarget: _NutritionTarget(min: 12, max: 15),
-  ),
-  _NutritionReference(
-    label: 'Amido',
-    valueKey: 'starchPct',
-    unit: '%',
-    multiplier: 100,
-    finalTarget: _NutritionTarget(max: 0.40),
-    adaptationTarget: _NutritionTarget(max: 0.25),
   ),
   _NutritionReference(
     label: 'Vitamina A',
