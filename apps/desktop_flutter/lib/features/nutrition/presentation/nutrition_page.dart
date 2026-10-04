@@ -9,12 +9,13 @@ import '../../../core/formatters/br_decimal_formatter.dart';
 import '../../../shared/theme/app_theme.dart';
 import '../data/nutrition_catalog_loader.dart';
 import '../data/nutrition_local_store.dart';
+import '../data/generated_report_store.dart';
 import '../data/saved_formulation_repository.dart';
 import '../domain/editable_food.dart';
-import '../domain/nutrition_calculator.dart';
 import '../domain/nutrition_inputs.dart';
 import '../domain/nutrition_snapshot.dart';
 import '../services/nutrition_pdf_report.dart';
+import 'nutrition_controller.dart';
 
 part 'tabs/entrada_tab.dart';
 part 'tabs/foods_tab.dart';
@@ -24,25 +25,35 @@ part 'tabs/rentability_tab.dart';
 part 'widgets/nutrition_shared_widgets.dart';
 
 class NutritionPage extends StatefulWidget {
-  const NutritionPage({this.repository, super.key});
+  const NutritionPage({
+    this.repository,
+    this.navigationTab,
+    this.resetRequest,
+    super.key,
+  });
 
   final NutritionRepository? repository;
+  final ValueNotifier<int>? navigationTab;
+  final ValueNotifier<int>? resetRequest;
 
   @override
   State<NutritionPage> createState() => _NutritionPageState();
 }
 
-class _NutritionPageState extends State<NutritionPage> {
-  static const _calculator = NutritionCalculator();
+class _NutritionPageState extends State<NutritionPage>
+    with SingleTickerProviderStateMixin {
   static const _pdfReport = NutritionPdfReport();
+  static final _generatedReportStore = GeneratedReportStore.defaultStore();
   static const _formatter = BrDecimalFormatter();
   final _store = NutritionLocalStore.defaultStore();
   late final NutritionRepository _formulationRepository;
+  late final NutritionController _nutritionController;
   final _catalogLoader = const NutritionCatalogLoader();
   final List<EditableFood> _editableFoods = [];
   final List<FoodCustomColumn> _customFoodColumns = [];
   final Set<String> _formulationFoodKeys = {};
   final Set<String> _mixerFoodKeys = {};
+  late final TabController _tabController;
 
   Set<String> get _effectiveMixerFoodKeys => {
         ..._mixerFoodKeys,
@@ -61,14 +72,9 @@ class _NutritionPageState extends State<NutritionPage> {
 
   final Map<String, TextEditingController> _parameterControllers = {};
   Timer? _calculationDebounce;
+  Timer? _profileSaveDebounce;
+  bool _restoringProfile = false;
 
-  NutritionBreed _breed = NutritionBreed.zebuino;
-  NutritionPurpose _purpose = NutritionPurpose.corte;
-  NutritionCategory _category = NutritionCategory.maleNotCastrated;
-  NutritionProductionSystem _productionSystem =
-      NutritionProductionSystem.pasture;
-  bool _isFinalDiet = true;
-  NutritionCalculationResult? _result;
   int? _loadedFormulationId;
   String? _loadedClientName;
   String? _loadedFormulationName;
@@ -82,6 +88,11 @@ class _NutritionPageState extends State<NutritionPage> {
   @override
   void initState() {
     super.initState();
+    _nutritionController = NutritionController();
+    _nutritionController.addListener(_onControllerChanged);
+    _tabController = TabController(length: 5, vsync: this);
+    widget.navigationTab?.addListener(_onNavigationTabChanged);
+    widget.resetRequest?.addListener(_onResetRequested);
     _formulationRepository =
         widget.repository ?? SavedFormulationRepository.defaultRepository();
     for (final controller in [
@@ -100,6 +111,29 @@ class _NutritionPageState extends State<NutritionPage> {
     _controller('mixer2CapacityKg', '1000');
     _controller('mixer3CapacityKg', '1000');
     _loadCatalog();
+  }
+
+  NutritionBreed get _breed => _nutritionController.breed;
+  NutritionPurpose get _purpose => _nutritionController.purpose;
+  NutritionCategory get _category => _nutritionController.category;
+  NutritionProductionSystem get _productionSystem =>
+      _nutritionController.productionSystem;
+  bool get _isFinalDiet => _nutritionController.isFinalDiet;
+  NutritionCalculationResult? get _result => _nutritionController.result;
+
+  void _onControllerChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onNavigationTabChanged() {
+    final index = widget.navigationTab?.value ?? 0;
+    if (index >= 0 && index < 5 && _tabController.index != index) {
+      _tabController.animateTo(index);
+    }
+  }
+
+  void _onResetRequested() {
+    _resetDefaults();
   }
 
   Future<void> _loadCatalog() async {
@@ -123,7 +157,7 @@ class _NutritionPageState extends State<NutritionPage> {
       _refreshFoodsTab();
       _catalogLoading = false;
       _calculate();
-      unawaited(_loadCustomFoodMetadata());
+      unawaited(_loadProfile());
     } on Object catch (error) {
       if (!mounted) {
         return;
@@ -381,6 +415,12 @@ class _NutritionPageState extends State<NutritionPage> {
 
   @override
   void dispose() {
+    _nutritionController
+      ..removeListener(_onControllerChanged)
+      ..dispose();
+    widget.navigationTab?.removeListener(_onNavigationTabChanged);
+    widget.resetRequest?.removeListener(_onResetRequested);
+    _tabController.dispose();
     _calculationDebounce?.cancel();
     _initialWeightController.dispose();
     _finalWeightController.dispose();
@@ -414,19 +454,19 @@ class _NutritionPageState extends State<NutritionPage> {
       );
     }
 
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [AppTheme.background, AppTheme.backgroundAlt],
-          stops: [0.0, 0.72],
+    return Stack(
+      children: [
+        Positioned(
+          right: 100,
+          child: Image.asset(
+            'assets/branding/boi888_cattle_header.png',
+            fit: BoxFit.contain,
+            alignment: Alignment.bottomRight,
+            height: 400.0,
+          ),
         ),
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: DefaultTabController(
-          length: 5,
+        Material(
+          color: Colors.transparent,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -440,7 +480,6 @@ class _NutritionPageState extends State<NutritionPage> {
                   feedbackMessage: _feedbackMessage,
                   feedbackIsError: _feedbackIsError,
                   collapsed: _headerCollapsed,
-                  onReset: _resetDefaults,
                   onLoad: _loadProfile,
                   onSave: _saveProfile,
                   onToggleCollapsed: () {
@@ -448,60 +487,9 @@ class _NutritionPageState extends State<NutritionPage> {
                   },
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppTheme.card.withOpacity(0.74),
-                    borderRadius: BorderRadius.circular(22),
-                    border: Border.all(color: AppTheme.line),
-                  ),
-                  child: const Padding(
-                    padding: EdgeInsets.all(8),
-                    child: TabBar(
-                      isScrollable: true,
-                      tabAlignment: TabAlignment.start,
-                      indicator: BoxDecoration(
-                        color: Colors.transparent,
-                        borderRadius: BorderRadius.all(Radius.circular(16)),
-                      ),
-                      indicatorPadding: EdgeInsets.zero,
-                      dividerColor: Colors.transparent,
-                      labelPadding:
-                          EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                      tabs: [
-                        Tab(
-                            child: _TabStep(
-                                index: '01',
-                                icon: Icons.cottage_outlined,
-                                label: 'Entrada')),
-                        Tab(
-                            child: _TabStep(
-                                index: '02',
-                                icon: Icons.grass_outlined,
-                                label: 'Alimentos')),
-                        Tab(
-                            child: _TabStep(
-                                index: '03',
-                                icon: Icons.pie_chart_outline,
-                                label: 'Formulação')),
-                        Tab(
-                            child: _TabStep(
-                                index: '04',
-                                icon: Icons.precision_manufacturing_outlined,
-                                label: 'Misturador')),
-                        Tab(
-                            child: _TabStep(
-                                index: '05',
-                                icon: Icons.trending_up_outlined,
-                                label: 'Rentabilidade')),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
               Expanded(
                 child: TabBarView(
+                  controller: _tabController,
                   children: [
                     _TabBody(child: _buildEntradaTab()),
                     _TabBody(child: _buildFoodsTab()),
@@ -514,7 +502,7 @@ class _NutritionPageState extends State<NutritionPage> {
             ],
           ),
         ),
-      ),
+      ],
     );
   }
 
@@ -522,7 +510,10 @@ class _NutritionPageState extends State<NutritionPage> {
     return _parameterControllers.putIfAbsent(
       key,
       () => TextEditingController(text: initialValue ?? '')
-        ..addListener(_scheduleCalculation),
+        ..addListener(() {
+          _scheduleCalculation();
+          _scheduleProfileSave();
+        }),
     );
   }
 
@@ -539,28 +530,41 @@ class _NutritionPageState extends State<NutritionPage> {
     });
   }
 
+  void _scheduleProfileSave() {
+    if (_catalogLoading || _catalogError != null || _restoringProfile) {
+      return;
+    }
+
+    _profileSaveDebounce?.cancel();
+    _profileSaveDebounce = Timer(const Duration(milliseconds: 800), () {
+      if (mounted) {
+        unawaited(_persistProfile());
+      }
+    });
+  }
+
   void _changeBreed(NutritionBreed value) {
-    setState(() => _breed = value);
+    _nutritionController.setBreed(value);
     _calculate(showValidationError: false);
   }
 
   void _changePurpose(NutritionPurpose value) {
-    setState(() => _purpose = value);
+    _nutritionController.setPurpose(value);
     _scheduleCalculation();
   }
 
   void _changeCategory(NutritionCategory value) {
-    setState(() => _category = value);
+    _nutritionController.setCategory(value);
     _scheduleCalculation();
   }
 
   void _changeProductionSystem(NutritionProductionSystem value) {
-    setState(() => _productionSystem = value);
+    _nutritionController.setProductionSystem(value);
     _scheduleCalculation();
   }
 
   void _changeDietStage(bool isFinal) {
-    setState(() => _isFinalDiet = isFinal);
+    _nutritionController.setDietStage(isFinal);
   }
 
   void _addFormulationFoods(Iterable<String> foodKeys) {
@@ -938,6 +942,8 @@ class _NutritionPageState extends State<NutritionPage> {
         name: fileName,
       ).saveTo(location.path);
 
+      await _generatedReportStore.add(fileName: fileName, path: location.path);
+
       if (mounted) {
         setState(() {
           _feedbackMessage = 'Relatório PDF salvo com sucesso.';
@@ -972,8 +978,8 @@ class _NutritionPageState extends State<NutritionPage> {
       return;
     }
 
+    _nutritionController.calculate(input);
     setState(() {
-      _result = _calculator.calculate(input);
       _feedbackMessage = null;
       _feedbackIsError = false;
     });
@@ -986,6 +992,19 @@ class _NutritionPageState extends State<NutritionPage> {
       return;
     }
 
+    await _persistProfile();
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      _feedbackMessage = 'ConfiguraÃ§Ã£o salva neste computador.';
+      _feedbackIsError = false;
+    });
+  }
+
+  Future<void> _persistProfile({bool showFeedback = false}) async {
     await _store.saveProfile({
       'entrada': _buildEntradaProfile(),
       'parameters': _buildParameters(),
@@ -996,7 +1015,7 @@ class _NutritionPageState extends State<NutritionPage> {
       'customFoodValues': _buildCustomFoodValues(),
     });
 
-    if (!mounted) {
+    if (!showFeedback || !mounted) {
       return;
     }
 
@@ -1007,6 +1026,7 @@ class _NutritionPageState extends State<NutritionPage> {
   }
 
   Future<void> _loadProfile() async {
+    _restoringProfile = true;
     final profile = await _store.loadProfile();
     final entrada = profile['entrada'];
     final parameters = profile['parameters'];
@@ -1044,6 +1064,7 @@ class _NutritionPageState extends State<NutritionPage> {
       }
     }
     _setMixerFoodKeys(mixerFoodKeys);
+    _restoringProfile = false;
 
     if (!mounted) {
       return;
@@ -1059,11 +1080,12 @@ class _NutritionPageState extends State<NutritionPage> {
   }
 
   void _resetDefaults() {
-    _breed = NutritionBreed.zebuino;
-    _purpose = NutritionPurpose.corte;
-    _category = NutritionCategory.maleNotCastrated;
-    _productionSystem = NutritionProductionSystem.pasture;
-    _isFinalDiet = true;
+    _nutritionController
+      ..setBreed(NutritionBreed.zebuino)
+      ..setPurpose(NutritionPurpose.corte)
+      ..setCategory(NutritionCategory.maleNotCastrated)
+      ..setProductionSystem(NutritionProductionSystem.pasture)
+      ..setDietStage(true);
     _initialWeightController.text = '400';
     _finalWeightController.text = '550';
     _dailyGainController.text = '1,3';
@@ -1234,17 +1256,20 @@ class _NutritionPageState extends State<NutritionPage> {
   }
 
   void _applyEntradaProfile(Map<String, dynamic> entrada) {
-    _breed = _enumByName(NutritionBreed.values, entrada['breed']) ?? _breed;
-    _purpose =
-        _enumByName(NutritionPurpose.values, entrada['purpose']) ?? _purpose;
-    _category =
-        _enumByName(NutritionCategory.values, entrada['category']) ?? _category;
-    _productionSystem = _enumByName(
-          NutritionProductionSystem.values,
-          entrada['productionSystem'],
-        ) ??
-        _productionSystem;
-    _isFinalDiet = entrada['dietStage'] != 'adaptation';
+    final breed = _enumByName(NutritionBreed.values, entrada['breed']);
+    final purpose = _enumByName(NutritionPurpose.values, entrada['purpose']);
+    final category = _enumByName(NutritionCategory.values, entrada['category']);
+    final productionSystem = _enumByName(
+      NutritionProductionSystem.values,
+      entrada['productionSystem'],
+    );
+    if (breed != null) _nutritionController.setBreed(breed);
+    if (purpose != null) _nutritionController.setPurpose(purpose);
+    if (category != null) _nutritionController.setCategory(category);
+    if (productionSystem != null) {
+      _nutritionController.setProductionSystem(productionSystem);
+    }
+    _nutritionController.setDietStage(entrada['dietStage'] != 'adaptation');
     _setText(_initialWeightController, entrada['initialWeightKg']);
     _setText(_finalWeightController, entrada['finalWeightKg']);
     _setText(_dailyGainController, entrada['dailyGainKg']);
@@ -1263,8 +1288,16 @@ class _NutritionPageState extends State<NutritionPage> {
       if (entry.key == 'mixerFoodKeys' || entry.key == 'foodKeys') {
         continue;
       }
-      _controller(entry.key).text = _profileText(entry.value);
+      final value = entry.value is num && _isPercentParameter(entry.key)
+          ? (entry.value as num).toDouble() * 100
+          : entry.value;
+      _controller(entry.key).text = _profileText(value);
     }
+  }
+
+  bool _isPercentParameter(String key) {
+    return key.endsWith('DryMatter') ||
+        percentCompositionSuffixes.any(key.endsWith);
   }
 
   T? _enumByName<T extends Enum>(List<T> values, Object? name) {

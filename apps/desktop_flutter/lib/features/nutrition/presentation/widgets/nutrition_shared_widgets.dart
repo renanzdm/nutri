@@ -1,90 +1,5 @@
 part of '../nutrition_page.dart';
 
-class BovineIcon extends StatelessWidget {
-  const BovineIcon({
-    this.size = 24,
-    this.color = AppTheme.accentStrong,
-    super.key,
-  });
-
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox.square(
-      dimension: size,
-      child: CustomPaint(
-        painter: _BovineIconPainter(color),
-      ),
-    );
-  }
-}
-
-class _BovineIconPainter extends CustomPainter {
-  const _BovineIconPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final scale = size.shortestSide / 24;
-    canvas.scale(scale, scale);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final head = Path()
-      ..moveTo(7.2, 8.3)
-      ..cubicTo(6.4, 10.6, 6.6, 16.6, 9.2, 19.0)
-      ..cubicTo(11.3, 21.0, 12.7, 21.0, 14.8, 19.0)
-      ..cubicTo(17.4, 16.6, 17.6, 10.6, 16.8, 8.3)
-      ..cubicTo(14.8, 6.3, 9.2, 6.3, 7.2, 8.3);
-    canvas.drawPath(head, paint);
-
-    final leftHorn = Path()
-      ..moveTo(8.0, 8.4)
-      ..cubicTo(5.3, 8.7, 3.6, 7.5, 3.1, 5.1)
-      ..cubicTo(4.9, 6.2, 6.3, 6.3, 7.7, 5.8);
-    final rightHorn = Path()
-      ..moveTo(16.0, 8.4)
-      ..cubicTo(18.7, 8.7, 20.4, 7.5, 20.9, 5.1)
-      ..cubicTo(19.1, 6.2, 17.7, 6.3, 16.3, 5.8);
-    canvas.drawPath(leftHorn, paint);
-    canvas.drawPath(rightHorn, paint);
-
-    final leftEar = Path()
-      ..moveTo(7.4, 9.2)
-      ..cubicTo(4.7, 8.2, 2.8, 9.1, 2.2, 10.8)
-      ..cubicTo(4.2, 11.8, 5.9, 11.5, 7.0, 10.4);
-    final rightEar = Path()
-      ..moveTo(16.6, 9.2)
-      ..cubicTo(19.3, 8.2, 21.2, 9.1, 21.8, 10.8)
-      ..cubicTo(19.8, 11.8, 18.1, 11.5, 17.0, 10.4);
-    canvas.drawPath(leftEar, paint);
-    canvas.drawPath(rightEar, paint);
-
-    canvas.drawCircle(const Offset(10, 12.2), 0.7, paint);
-    canvas.drawCircle(const Offset(14, 12.2), 0.7, paint);
-
-    final muzzle = Path()
-      ..moveTo(9.0, 16.3)
-      ..cubicTo(10.2, 15.3, 13.8, 15.3, 15.0, 16.3)
-      ..cubicTo(15.3, 18.2, 13.7, 19.0, 12.0, 19.0)
-      ..cubicTo(10.3, 19.0, 8.7, 18.2, 9.0, 16.3);
-    canvas.drawPath(muzzle, paint);
-    canvas.drawCircle(const Offset(10.8, 17.1), 0.45, paint);
-    canvas.drawCircle(const Offset(13.2, 17.1), 0.45, paint);
-  }
-
-  @override
-  bool shouldRepaint(_BovineIconPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
 class _TabBody extends StatelessWidget {
   const _TabBody({required this.child});
 
@@ -108,7 +23,6 @@ class _NutritionHeader extends StatelessWidget {
     required this.feedbackMessage,
     required this.feedbackIsError,
     required this.collapsed,
-    required this.onReset,
     required this.onLoad,
     required this.onSave,
     required this.onToggleCollapsed,
@@ -121,41 +35,12 @@ class _NutritionHeader extends StatelessWidget {
   final String? feedbackMessage;
   final bool feedbackIsError;
   final bool collapsed;
-  final VoidCallback onReset;
   final VoidCallback onLoad;
   final VoidCallback onSave;
   final VoidCallback onToggleCollapsed;
 
   @override
   Widget build(BuildContext context) {
-    if (collapsed) {
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: Row(
-            children: [
-              const FaIcon(
-                FontAwesomeIcons.cow,
-                color: AppTheme.soil,
-                size: 20,
-              ),
-              const SizedBox(width: 10),
-              Text(
-                'Nutrição bovina',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Spacer(),
-              IconButton(
-                onPressed: onToggleCollapsed,
-                tooltip: 'Expandir cabeçalho',
-                icon: const Icon(Icons.expand_more),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
     return LayoutBuilder(
       builder: (context, constraints) {
         final viewportHeight = MediaQuery.sizeOf(context).height;
@@ -164,15 +49,15 @@ class _NutritionHeader extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Nutrição de precisão para bovinos de corte',
+              'Nutrição de precisão',
               style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    fontSize: compact ? 30 : 36,
+                    fontSize: compact ? 30 : 38,
                     fontWeight: FontWeight.w800,
                   ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Formule dietas, projete a rentabilidade, o desempenho e exporte relatórios.',
+              'Formulação para bovinos de corte.',
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                     color: AppTheme.foreground.withOpacity(0.72),
                   ),
@@ -180,56 +65,25 @@ class _NutritionHeader extends StatelessWidget {
             const SizedBox(height: 18),
           ],
         );
-        final actions = Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.end,
-          children: [
-            IconButton(
-              onPressed: onToggleCollapsed,
-              tooltip: 'Recolher cabeçalho',
-              icon: const Icon(Icons.expand_less),
-            ),
-            OutlinedButton.icon(
-              onPressed: onReset,
-              icon: const Icon(Icons.restart_alt_outlined),
-              label: const Text('Restaurar padrões'),
-            ),
-          ],
-        );
 
-        return Card(
-          child: Padding(
-            padding: EdgeInsets.all(compact ? 20 : 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (compact) ...[
-                  title,
-                  const SizedBox(height: 14),
-                  actions,
-                ] else
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(child: title),
-                      const SizedBox(width: 20),
-                      actions,
-                    ],
-                  ),
-                if (result != null && !compact) ...[
-                  const SizedBox(height: 22),
-                  _SummaryStrip(result: result!),
-                ],
-                if (feedbackMessage != null) ...[
-                  const SizedBox(height: 14),
-                  _FeedbackBanner(
-                    message: feedbackMessage!,
-                    isError: feedbackIsError,
-                  ),
-                ],
+        return Padding(
+          padding: EdgeInsets.all(compact ? 20 : 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ...[title],
+              if (result != null) ...[
+                const SizedBox(height: 22),
+                _SummaryStrip(result: result!),
               ],
-            ),
+              if (feedbackMessage != null) ...[
+                const SizedBox(height: 14),
+                _FeedbackBanner(
+                  message: feedbackMessage!,
+                  isError: feedbackIsError,
+                ),
+              ],
+            ],
           ),
         );
       },
@@ -257,10 +111,10 @@ class _SectionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              title.toUpperCase(),
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: AppTheme.accent,
-                    letterSpacing: 2.0,
+              title,
+              style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                    color: AppTheme.foreground,
+                    fontWeight: FontWeight.w800,
                   ),
             ),
             if (subtitle != null) ...[
@@ -346,42 +200,6 @@ class _SummaryStrip extends StatelessWidget {
   }
 }
 
-class _HeaderChip extends StatelessWidget {
-  const _HeaderChip({
-    required this.icon,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: AppTheme.cardAlt,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: AppTheme.line),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 16, color: AppTheme.soil),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppTheme.foreground,
-                  fontWeight: FontWeight.w600,
-                ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SummaryItem extends StatelessWidget {
   const _SummaryItem({
     required this.icon,
@@ -404,92 +222,54 @@ class _SummaryItem extends StatelessWidget {
         : (value! * multiplier).toStringAsFixed(2).replaceAll('.', ',');
 
     return SizedBox(
-      width: 220,
+      width: 250,
+      height: 94,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [AppTheme.cardAlt, AppTheme.card],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
+          color: AppTheme.background,
           border: Border.all(color: AppTheme.line),
           borderRadius: BorderRadius.circular(18),
         ),
         child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
             children: [
               Container(
                 height: 34,
                 width: 34,
                 decoration: BoxDecoration(
-                  color: AppTheme.accentSoft,
+                  color: AppTheme.foreground,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, size: 18, color: AppTheme.accentStrong),
+                child: Icon(icon, size: 18, color: AppTheme.background),
               ),
-              const SizedBox(height: 12),
-              Text(
-                label.toUpperCase(),
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '$displayValue $suffix',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium,
                     ),
+                    const SizedBox(height: 5),
+                    Text(
+                      '$displayValue $suffix',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800, fontSize: 28.0),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
         ),
       ),
-    );
-  }
-}
-
-class _TabStep extends StatelessWidget {
-  const _TabStep({
-    required this.index,
-    required this.icon,
-    required this.label,
-  });
-
-  final String index;
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final tabController = DefaultTabController.of(context);
-    final tabIndex = int.parse(index) - 1;
-
-    return AnimatedBuilder(
-      animation: tabController,
-      builder: (context, child) {
-        final selected = tabController.index == tabIndex;
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          decoration: BoxDecoration(
-            color: selected ? AppTheme.accentSoft : AppTheme.cardAlt,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: selected ? AppTheme.gold : AppTheme.line,
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? AppTheme.goldStrong : AppTheme.muted,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        );
-      },
     );
   }
 }
@@ -578,11 +358,6 @@ class _FoodTableState extends State<_FoodTable> {
         widget.columns
             .map((column) => DataColumn(label: Text(column)))
             .toList(growable: false);
-    final columnWidths = List<double>.generate(
-      columns.length,
-      (index) => index == 0 ? 220 : (index == 1 ? 150 : 140),
-      growable: false,
-    );
     final visibleColumnIndices = List<int>.generate(
       columns.length,
       (index) => index,
@@ -593,9 +368,17 @@ class _FoodTableState extends State<_FoodTable> {
           (index) => DataColumn(
             numeric: columns[index].numeric,
             label: SizedBox(
-              width: columnWidths[index],
-              child: columns[index].label,
+              width: _columnWidth(context, columns[index], index),
+              child: _headerLabel(columns[index].label),
             ),
+          ),
+        )
+        .toList(growable: false);
+    final bodyColumns = fixedColumns
+        .map(
+          (column) => DataColumn(
+            numeric: column.numeric,
+            label: const SizedBox.shrink(),
           ),
         )
         .toList(growable: false);
@@ -613,7 +396,7 @@ class _FoodTableState extends State<_FoodTable> {
                 final editable = cell is _CompactNumberField;
                 return DataCell(
                   SizedBox(
-                    width: columnWidths[index],
+                    width: _columnWidth(context, columns[index], index),
                     child: cell,
                   ),
                   onTap: editable
@@ -650,7 +433,7 @@ class _FoodTableState extends State<_FoodTable> {
                 DecoratedBox(
                   decoration: const BoxDecoration(color: AppTheme.cardAlt),
                   child: DataTable(
-                    headingRowHeight: 46,
+                    headingRowHeight: 64,
                     dataRowMinHeight: 0,
                     dataRowMaxHeight: 0,
                     horizontalMargin: 14,
@@ -672,7 +455,7 @@ class _FoodTableState extends State<_FoodTable> {
                         dataRowMaxHeight: 64,
                         horizontalMargin: 14,
                         columnSpacing: 18,
-                        columns: fixedColumns,
+                        columns: bodyColumns,
                         rows: rows,
                       ),
                     ),
@@ -684,6 +467,55 @@ class _FoodTableState extends State<_FoodTable> {
         ),
       ),
     );
+  }
+
+  double _columnWidth(BuildContext context, DataColumn column, int index) {
+    final baseWidth = index == 0 ? 220.0 : (index == 1 ? 150.0 : 112.0);
+    final headerWidth = _measureHeader(context, column.label);
+    return (baseWidth < headerWidth + 28 ? headerWidth + 28 : baseWidth)
+        .clamp(100.0, index == 0 ? 260.0 : 220.0);
+  }
+
+  Widget _headerLabel(Widget label) {
+    if (label is Text && label.data != null) {
+      return Text(
+        label.data!,
+        style: label.style,
+        textAlign: label.textAlign,
+        maxLines: 2,
+        softWrap: true,
+        overflow: TextOverflow.visible,
+      );
+    }
+    if (label is Row) {
+      return Row(
+        mainAxisSize: label.mainAxisSize,
+        mainAxisAlignment: label.mainAxisAlignment,
+        crossAxisAlignment: label.crossAxisAlignment,
+        children: label.children.map(_headerLabel).toList(growable: false),
+      );
+    }
+    return label;
+  }
+
+  double _measureHeader(BuildContext context, Widget widget) {
+    final textStyle = DefaultTextStyle.of(context).style;
+    if (widget is Text && widget.data != null) {
+      final painter = TextPainter(
+        text: TextSpan(text: widget.data, style: textStyle),
+        textDirection: Directionality.of(context),
+      )..layout();
+      return painter.width;
+    }
+    if (widget is Row) {
+      return widget.children.fold<double>(0, (total, child) {
+        return total + _measureHeader(context, child);
+      });
+    }
+    if (widget is IconButton) {
+      return widget.constraints?.minWidth ?? 35;
+    }
+    return 0;
   }
 
   Future<void> _editNumberCell(
@@ -831,7 +663,7 @@ class _CompactNumberField extends StatelessWidget {
           );
         },
         keyboardType: TextInputType.number,
-        style: const TextStyle(fontSize: 13, color: AppTheme.foreground),
+        style: const TextStyle(fontSize: 15, color: AppTheme.foreground),
         decoration: const InputDecoration(
           isDense: true,
           contentPadding: EdgeInsets.symmetric(horizontal: 10, vertical: 10),
@@ -878,7 +710,7 @@ class _ReadOnlyControllerCell extends StatelessWidget {
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-            fontSize: 13,
+            fontSize: 15,
             color: AppTheme.foreground,
             fontWeight: FontWeight.w600,
           ),
@@ -912,7 +744,7 @@ class _ReadOnlyValueCell extends StatelessWidget {
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: const TextStyle(
-          fontSize: 13,
+          fontSize: 15,
           color: AppTheme.foreground,
           fontWeight: FontWeight.w600,
         ),

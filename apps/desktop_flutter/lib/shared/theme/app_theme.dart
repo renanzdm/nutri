@@ -4,31 +4,31 @@ class AppTheme {
   const AppTheme._();
 
   // Brand palette inspired by the reference: forest green, black and antique gold.
-  static const background = Color(0xFF080B08);
-  static const backgroundAlt = Color(0xFF101A12);
-  static const card = Color(0xFF122017);
-  static const cardAlt = Color(0xFF1C2D1E);
-  static const foreground = Color(0xFFF4E8CD);
-  static const muted = Color(0xFFB9AD91);
-  static const accent = Color(0xFFB88A2C);
-  static const accentStrong = Color(0xFFD3A849);
-  static const accentSoft = Color(0xFF3A321D);
-  static const gold = Color(0xFFC69A3B);
-  static const goldStrong = Color(0xFFE0B75B);
-  static const goldSoft = Color(0xFF3A3019);
-  static const soil = Color(0xFF756044);
-  static const soilSoft = Color(0xFF30291B);
-  static const line = Color(0x665D713F);
+  static const background = Color(0xFFF5F1E8);
+  static const backgroundAlt = Color(0xFFEEE8D9);
+  static const card = Color(0xFFFFFCF5);
+  static const cardAlt = Color(0xFFE9E2D3);
+  static const foreground = Color(0xFF123E34);
+  static const muted = Color(0xFF64716D);
+  static const accent = Color(0xFFB8872A);
+  static const accentStrong = Color(0xFFCB982F);
+  static const accentSoft = Color(0xFFE8D7AD);
+  static const gold = Color(0xFFB8872A);
+  static const goldStrong = Color(0xFFB8872A);
+  static const goldSoft = Color(0xFFE8D7AD);
+  static const soil = Color(0xFF0E5142);
+  static const soilSoft = Color(0xFF0E5142);
+  static const line = Color(0x332C5B4D);
 
   static ThemeData light() {
     return ThemeData(
       colorScheme: ColorScheme.fromSeed(
         seedColor: accent,
-        brightness: Brightness.dark,
+        brightness: Brightness.light,
         primary: gold,
-        onPrimary: Color(0xFF181207),
+        onPrimary: Colors.white,
         secondary: accent,
-        onSecondary: Color(0xFF181207),
+        onSecondary: Colors.white,
         tertiary: accentStrong,
         surface: card,
       ),
@@ -39,29 +39,49 @@ class AppTheme {
         headlineMedium: TextStyle(
           color: foreground,
           fontWeight: FontWeight.w700,
+          fontSize: 32,
           letterSpacing: 0,
         ),
         titleLarge: TextStyle(
           color: foreground,
           fontWeight: FontWeight.w700,
+          fontSize: 24,
           letterSpacing: 0,
         ),
         titleMedium: TextStyle(
           color: foreground,
           fontWeight: FontWeight.w700,
+          fontSize: 19,
           letterSpacing: 0,
         ),
-        bodyLarge: TextStyle(color: muted, height: 1.45, letterSpacing: 0),
-        bodyMedium: TextStyle(color: muted, height: 1.4, letterSpacing: 0),
-        bodySmall: TextStyle(color: muted, height: 1.35, letterSpacing: 0),
+        bodyLarge: TextStyle(
+          color: muted,
+          fontSize: 18,
+          height: 1.45,
+          letterSpacing: 0,
+        ),
+        bodyMedium: TextStyle(
+          color: muted,
+          fontSize: 16,
+          height: 1.4,
+          letterSpacing: 0,
+        ),
+        bodySmall: TextStyle(
+          color: muted,
+          fontSize: 14,
+          height: 1.35,
+          letterSpacing: 0,
+        ),
         labelSmall: TextStyle(
           color: muted,
           fontWeight: FontWeight.w700,
+          fontSize: 14,
           letterSpacing: 1.2,
         ),
         labelMedium: TextStyle(
           color: muted,
           fontWeight: FontWeight.w700,
+          fontSize: 15,
           letterSpacing: 1.0,
         ),
       ),
@@ -76,19 +96,21 @@ class AppTheme {
       ),
       navigationRailTheme: const NavigationRailThemeData(
         backgroundColor: Colors.transparent,
-        indicatorColor: accentSoft,
+        indicatorColor: Color(0xFFFFFCF5),
         selectedIconTheme: IconThemeData(color: goldStrong),
         selectedLabelTextStyle: TextStyle(
-          color: goldStrong,
+          color: foreground,
           fontWeight: FontWeight.w700,
+          fontSize: 20,
           letterSpacing: 0,
         ),
-        unselectedIconTheme: IconThemeData(color: muted),
-        unselectedLabelTextStyle: TextStyle(color: muted, letterSpacing: 0),
+        unselectedIconTheme: IconThemeData(color: Colors.white70),
+        unselectedLabelTextStyle:
+            TextStyle(color: Colors.white70, fontSize: 20, letterSpacing: 0),
       ),
       inputDecorationTheme: const InputDecorationTheme(
         filled: true,
-        fillColor: Color(0xFF0F1811),
+        fillColor: Colors.white,
         isDense: true,
         labelStyle: TextStyle(color: muted),
         border: OutlineInputBorder(
@@ -107,7 +129,7 @@ class AppTheme {
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: gold,
-          foregroundColor: Color(0xFF181207),
+          foregroundColor: Colors.white,
           shape: const RoundedRectangleBorder(
             borderRadius: BorderRadius.all(Radius.circular(999)),
           ),
@@ -133,12 +155,12 @@ class AppTheme {
         labelStyle: TextStyle(
           fontWeight: FontWeight.w800,
           letterSpacing: 0,
-          fontSize: 14,
+          fontSize: 16,
         ),
         unselectedLabelStyle: TextStyle(
           fontWeight: FontWeight.w700,
           letterSpacing: 0,
-          fontSize: 14,
+          fontSize: 16,
         ),
       ),
       dividerTheme: const DividerThemeData(color: line, thickness: 1),
@@ -147,11 +169,11 @@ class AppTheme {
         dataRowColor: WidgetStatePropertyAll(card),
         headingTextStyle: TextStyle(
           color: muted,
-          fontSize: 12,
+          fontSize: 15,
           fontWeight: FontWeight.w800,
           letterSpacing: 1.0,
         ),
-        dataTextStyle: TextStyle(color: foreground, fontSize: 13),
+        dataTextStyle: TextStyle(color: foreground, fontSize: 15),
         dividerThickness: 0.6,
       ),
     );

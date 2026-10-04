@@ -217,7 +217,7 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
       length: 2,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Gerenciador de Builds Nutribovinos'),
+          title: const Text('Gerenciador de Builds Boi 888'),
           bottom: const TabBar(
             tabs: [
               Tab(icon: Icon(Icons.build_outlined), text: 'Build Windows'),

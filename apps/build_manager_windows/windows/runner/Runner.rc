@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "br.com.nutribovinos" "\0"
-            VALUE "FileDescription", "Gerenciador de Builds Nutribovinos" "\0"
+            VALUE "FileDescription", "Gerenciador de Builds Boi 888" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "nutribovinos_build_manager" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 br.com.nutribovinos. All rights reserved." "\0"
             VALUE "OriginalFilename", "nutribovinos_build_manager.exe" "\0"
-            VALUE "ProductName", "Gerenciador de Builds Nutribovinos" "\0"
+            VALUE "ProductName", "Gerenciador de Builds Boi 888" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

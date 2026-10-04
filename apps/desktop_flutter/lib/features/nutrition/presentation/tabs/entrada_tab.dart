@@ -3,9 +3,8 @@ part of '../nutrition_page.dart';
 extension _EntradaTabBuilder on _NutritionPageState {
   Widget _buildEntradaTab() {
     return _SectionCard(
-      title: 'Entrada',
-      subtitle:
-          'Parâmetros do animal, desempenho esperado e referências de mercado.',
+      title: 'Entrada do lote',
+      subtitle: 'Parâmetros do animal, desempenho esperado e referências de mercado.',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -17,8 +16,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
               _EntradaGroup(
                 icon: FontAwesomeIcons.cow,
                 title: 'Animal',
-                description:
-                    'Defina o perfil básico do lote e o sistema de produção.',
+                description: 'Defina o perfil básico do lote e o sistema de produção.',
                 child: Wrap(
                   spacing: 12,
                   runSpacing: 12,
@@ -47,7 +45,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
                                 _changeDietStage(selection.first);
                               }
                             },
-                            style: ButtonStyle(
+                            style: const ButtonStyle(
                               visualDensity: VisualDensity.compact,
                             ),
                           ),
@@ -89,8 +87,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
               _EntradaGroup(
                 icon: Icons.pie_chart_outline,
                 title: 'Peso e ganho',
-                description:
-                    'Metas biológicas da dieta para o período de engorda.',
+                description: 'Metas biológicas da dieta para o período de engorda.',
                 child: Wrap(
                   spacing: 12,
                   runSpacing: 12,
@@ -117,8 +114,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
               _EntradaGroup(
                 icon: Icons.attach_money_outlined,
                 title: 'Mercado e custo',
-                description:
-                    'Premissas economicas para calcular margem e resultado.',
+                description: 'Premissas economicas para calcular margem e resultado.',
                 child: Wrap(
                   spacing: 12,
                   runSpacing: 12,
@@ -212,7 +208,7 @@ class _EntradaGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 300,
+      width: 360,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: AppTheme.card,
@@ -235,7 +231,7 @@ class _EntradaGroup extends StatelessWidget {
                       color: AppTheme.soilSoft,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(icon, color: AppTheme.soil, size: 20),
+                    child: Icon(icon, color: AppTheme.background, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

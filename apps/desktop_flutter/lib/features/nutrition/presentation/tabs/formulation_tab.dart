@@ -52,6 +52,8 @@ extension _FormulationTabBuilder on _NutritionPageState {
           if (selectedFoods.isEmpty)
             const _EmptyFormulation()
           else ...[
+            _DietParticipationSummary(formulation: formulation),
+            const SizedBox(height: 16),
             _FoodTable(
               columns: const [
                 'Alimento',
@@ -137,14 +139,6 @@ extension _FormulationTabBuilder on _NutritionPageState {
         ],
       ),
     );
-    rows.add(_formulationTotalRow(foods, formulationRows));
-
-    final totalParticipation = foods.fold<double>(
-      0,
-      (total, food) =>
-          total + (formulationRows[food.key]?.dietDryMatterPct ?? 0),
-    );
-    rows.add(_formulationDifferenceRow(1 - totalParticipation));
     return rows;
   }
 
@@ -364,6 +358,135 @@ class _EmptyFormulation extends StatelessWidget {
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: AppTheme.muted,
                 ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DietParticipationSummary extends StatelessWidget {
+  const _DietParticipationSummary({required this.formulation});
+
+  final FormulationSnapshot? formulation;
+
+  @override
+  Widget build(BuildContext context) {
+    final total = formulation?.totalDietDryMatterPct;
+    final difference = formulation?.dietDifferencePct;
+    final complete = difference != null && difference.abs() < 0.0001;
+    final hasDifference = difference != null && !complete;
+    final statusColor = complete
+        ? Colors.green.shade700
+        : hasDifference
+            ? Colors.deepOrange.shade700
+            : AppTheme.muted;
+    final statusLabel = complete
+        ? 'Dieta completa'
+        : difference == null
+            ? 'Aguardando cálculo'
+            : difference < 0
+                ? 'Excedente da dieta'
+                : 'Falta para 100%';
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 700;
+        final cards = [
+          _ParticipationCard(
+            icon: Icons.percent,
+            label: 'Participação total da dieta',
+            value: total == null ? '--' : _formatPercent(total),
+            helper: 'Meta: 100%',
+            color: AppTheme.gold,
+          ),
+          _ParticipationCard(
+            icon: complete
+                ? Icons.check_circle_outline
+                : Icons.warning_amber_outlined,
+            label: 'Diferença da dieta',
+            value: difference == null ? '--' : _formatPercent(difference.abs()),
+            helper: statusLabel,
+            color: statusColor,
+          ),
+        ];
+
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: cards
+              .map((card) => SizedBox(
+                    width: compact
+                        ? constraints.maxWidth
+                        : (constraints.maxWidth - 12) / 2,
+                    child: card,
+                  ))
+              .toList(growable: false),
+        );
+      },
+    );
+  }
+
+  static String _formatPercent(double value) =>
+      '${(value * 100).toStringAsFixed(1).replaceAll('.', ',')}%';
+}
+
+class _ParticipationCard extends StatelessWidget {
+  const _ParticipationCard({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.helper,
+    required this.color,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final String helper;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        border: Border.all(color: color.withOpacity(0.35), width: 1.2),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.15),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 25),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 2),
+                Text(
+                  value,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 27,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                Text(helper,
+                    style:
+                        TextStyle(color: color, fontWeight: FontWeight.w700)),
+              ],
+            ),
           ),
         ],
       ),

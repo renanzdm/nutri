@@ -7,7 +7,7 @@ void main() {
     await tester.pumpWidget(const BuildManagerApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Gerenciador de Builds Nutribovinos'), findsOneWidget);
+    expect(find.text('Gerenciador de Builds Boi 888'), findsOneWidget);
     expect(find.text('Build Windows'), findsOneWidget);
     expect(find.text('Licencas'), findsOneWidget);
     expect(find.text('Repositorio GitHub'), findsOneWidget);

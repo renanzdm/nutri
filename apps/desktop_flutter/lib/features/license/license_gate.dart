@@ -129,12 +129,12 @@ class _LicenseGateState extends State<LicenseGate> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Ativação do Nutribovinos',
+                      'Ativação do Boi 888',
                       style: Theme.of(context).textTheme.headlineMedium,
                     ),
                     const SizedBox(height: 10),
                     const Text(
-                      'Envie o identificador abaixo para a equipe Nutribovinos e cole a licença recebida.',
+                      'Envie o identificador abaixo para a equipe Boi 888 e cole a licença recebida.',
                     ),
                     const SizedBox(height: 24),
                     Text(

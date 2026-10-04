@@ -91,13 +91,6 @@ class NutritionCalculator {
       capacityKg: _parameterNumber(parameters, 'mixer3CapacityKg'),
       sources: [
         ...directSources(3),
-        if (stage1.totalDailyKg > 0)
-          _MixerSource(
-            key: 'mixer1',
-            label: 'Misturador 1',
-            dailyKg: stage1.totalDailyKg,
-            isPreviousMix: true,
-          ),
         if (stage2.totalDailyKg > 0)
           _MixerSource(
             key: 'mixer2',

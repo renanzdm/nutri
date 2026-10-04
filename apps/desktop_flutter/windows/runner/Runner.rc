@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "Nutribovinos" "\0"
-            VALUE "FileDescription", "Nutribovinos" "\0"
+            VALUE "CompanyName", "Boi 888" "\0"
+            VALUE "FileDescription", "Boi 888" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "Nutribovinos" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Nutribovinos. All rights reserved." "\0"
-            VALUE "OriginalFilename", "Nutribovinos.exe" "\0"
-            VALUE "ProductName", "Nutribovinos" "\0"
+            VALUE "InternalName", "Boi888" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Boi 888. All rights reserved." "\0"
+            VALUE "OriginalFilename", "Boi888.exe" "\0"
+            VALUE "ProductName", "Boi 888" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

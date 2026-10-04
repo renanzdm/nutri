@@ -178,7 +178,7 @@ void main() {
     expect(formulation.costPerDay, greaterThan(0));
   });
 
-  test('chains mixer 1 and mixer 2 into the third stage', () {
+  test('chains mixer 2 into the third stage without duplicating mixer 1', () {
     final mixer = calculator
         .calculate(
           _referenceInput(
@@ -199,7 +199,7 @@ void main() {
     expect(mixer.stage1.batchTotalKg, closeTo(800, 0.0000001));
     expect(mixer.stage2.totalDailyKg, 15);
     expect(mixer.stage2.batchTotalKg, closeTo(1000, 0.0000001));
-    expect(mixer.stage3.totalDailyKg, 22);
+    expect(mixer.stage3.totalDailyKg, 17);
     expect(mixer.stage3.batchTotalKg, closeTo(1000, 0.0000001));
     expect(mixer.stage3.batchShareTotal, closeTo(1, 0.0000001));
     expect(mixer.directIngredientsTotalKg, 17);
@@ -211,7 +211,7 @@ void main() {
     );
     expect(
       mixer.stage3.rows.where((row) => row.isPreviousMix).map((row) => row.key),
-      containsAll(['mixer1', 'mixer2']),
+      ['mixer2'],
     );
   });
 

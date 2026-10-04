@@ -187,7 +187,7 @@ class _FoodsTabState extends State<_FoodsTab> {
                   'PDR % PB',
                   'PDR % MS',
                   'FDN %',
-                  'FDNfe % FDN',
+                  'Fator de efetividade % (Penn state)',
                   'FDNfe % MS',
                   'EE %',
                   'Amido %',

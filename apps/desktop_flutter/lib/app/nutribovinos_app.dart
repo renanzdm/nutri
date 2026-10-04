@@ -4,6 +4,8 @@ import '../core/config/app_config.dart';
 import '../features/license/license_gate.dart';
 import '../features/nutrition/data/saved_formulation_repository.dart';
 import '../features/nutrition/presentation/nutrition_page.dart';
+import '../features/nutrition/presentation/reports_page.dart';
+import '../shared/widgets/app_shell.dart';
 import '../shared/theme/app_theme.dart';
 import 'app_routes.dart';
 
@@ -20,15 +22,34 @@ class NutribovinosApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Nutribovinos',
+      title: 'Boi 888',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       initialRoute: AppRoute.nutrition.path,
       routes: {
-        AppRoute.nutrition.path: (_) => LicenseGate(
-              config: config,
-              child: NutritionPage(repository: nutritionRepository),
+        AppRoute.nutrition.path: (_) {
+          final navigationTab = ValueNotifier<int>(0);
+          final resetRequest = ValueNotifier<int>(0);
+          return ValueListenableBuilder<int>(
+            valueListenable: navigationTab,
+            builder: (context, index, _) => AppShell(
+              selectedIndex: index,
+              moduleNavigation: true,
+              onModuleSelected: (selected) => navigationTab.value = selected,
+              onReset: () => resetRequest.value++,
+              child: index == 5
+                  ? const ReportsPage()
+                  : LicenseGate(
+                      config: config,
+                      child: NutritionPage(
+                        repository: nutritionRepository,
+                        navigationTab: navigationTab,
+                        resetRequest: resetRequest,
+                      ),
+                    ),
             ),
+          );
+        },
       },
     );
   }

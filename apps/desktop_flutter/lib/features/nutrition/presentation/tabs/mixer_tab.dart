@@ -300,10 +300,6 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
               stage: widget.mixer?.stage3,
               previousStages: [
                 _PreviousMixerData(
-                  label: 'Misturador 1',
-                  dailyKg: widget.mixer?.stage1.totalDailyKg ?? 0,
-                ),
-                _PreviousMixerData(
                   label: 'Misturador 2',
                   dailyKg: widget.mixer?.stage2.totalDailyKg ?? 0,
                 ),

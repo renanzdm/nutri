@@ -2,7 +2,18 @@ class BrDecimalFormatter {
   const BrDecimalFormatter();
 
   double? parseDecimal(String value) {
-    final normalized = value.trim().replaceAll('.', '').replaceAll(',', '.');
+    final input = value.trim().replaceAll(' ', '');
+    if (input.isEmpty) {
+      return null;
+    }
+
+    final lastComma = input.lastIndexOf(',');
+    final lastDot = input.lastIndexOf('.');
+    final normalized = lastComma >= 0 && lastDot >= 0
+        ? lastComma > lastDot
+            ? input.replaceAll('.', '').replaceAll(',', '.')
+            : input.replaceAll(',', '')
+        : input.replaceAll(',', '.');
 
     if (normalized.isEmpty) {
       return null;

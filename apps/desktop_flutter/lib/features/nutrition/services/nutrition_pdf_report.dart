@@ -20,8 +20,8 @@ class NutritionPdfReport {
     final formulation = snapshot.formulation;
     final rentability = snapshot.rentability;
     final document = pw.Document(
-      title: 'Relatório Nutribovinos',
-      author: 'Nutribovinos',
+      title: 'Relatório Boi 888',
+      author: 'Boi 888',
       subject: 'Resumo de formulação e rentabilidade',
     );
 
@@ -47,7 +47,7 @@ class NutritionPdfReport {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                'Nutribovinos - Relatório gerado em ${_dateTime(date)}',
+                'Boi 888 - Relatório gerado em ${_dateTime(date)}',
                 style:
                     const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
               ),
@@ -195,7 +195,7 @@ class NutritionPdfReport {
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
               pw.Text(
-                'NUTRIBOVINOS',
+                'BOI 888',
                 style: pw.TextStyle(
                   color: PdfColors.white,
                   fontSize: 11,
@@ -233,7 +233,7 @@ class NutritionPdfReport {
         ),
       ),
       child: pw.Text(
-        'NUTRIBOVINOS - FORMULAÇÃO E RENTABILIDADE',
+        'BOI 888 - FORMULAÇÃO E RENTABILIDADE',
         style: pw.TextStyle(
           color: const PdfColor.fromInt(0xffb88a2c),
           fontSize: 8,

@@ -264,7 +264,7 @@ class WindowsBuildService {
     required String buildNumber,
   }) async {
     await Directory(outputDirectory).create(recursive: true);
-    final baseName = 'Nutribovinos-Setup-$versionName';
+    final baseName = 'Boi888-Setup-$versionName';
     final inno = await _findInnoCompiler();
 
     if (inno != null) {
@@ -283,7 +283,7 @@ class WindowsBuildService {
 
     throw StateError(
       'Inno Setup 6 nao encontrado. Instale o Inno Setup 6 para gerar o '
-      'instalador profissional do Nutribovinos.',
+      'instalador profissional do Boi 888.',
     );
   }
 
@@ -318,7 +318,7 @@ class WindowsBuildService {
     }
     var executable = executables.first;
     for (final candidate in executables) {
-      if (candidate.uri.pathSegments.last.toLowerCase() == 'nutribovinos.exe') {
+      if (candidate.uri.pathSegments.last.toLowerCase() == 'boi888.exe') {
         executable = candidate;
         break;
       }
@@ -402,13 +402,13 @@ String buildInnoInstallerScript({
   return '''
 [Setup]
 AppId={{7B6F471D-8FC8-4EA7-8E8B-2BB298A8427B}
-AppName=Nutribovinos
-AppVerName=Nutribovinos $versionName
+AppName=Boi 888
+AppVerName=Boi 888 $versionName
 AppVersion=$versionName
-AppPublisher=Nutribovinos
-AppCopyright=Copyright (C) 2026 Nutribovinos
-DefaultDirName={autopf}\\Nutribovinos
-DefaultGroupName=Nutribovinos
+AppPublisher=Boi 888
+AppCopyright=Copyright (C) 2026 Boi 888
+DefaultDirName={autopf}\\Boi 888
+DefaultGroupName=Boi 888
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
 OutputDir=$outputDirectory
@@ -424,9 +424,9 @@ RestartApplications=no
 UsePreviousAppDir=yes
 UsePreviousGroup=yes
 UninstallDisplayIcon={app}\\$executableName
-VersionInfoCompany=Nutribovinos
-VersionInfoDescription=Instalador do Nutribovinos
-VersionInfoProductName=Nutribovinos
+VersionInfoCompany=Boi 888
+VersionInfoDescription=Instalador do Boi 888
+VersionInfoProductName=Boi 888
 VersionInfoProductVersion=$versionName
 VersionInfoVersion=$versionName.$buildNumber
 $setupIcon
@@ -440,11 +440,11 @@ Source: "$releaseDirectory\\*"; DestDir: "{app}"; Flags: ignoreversion recursesu
 Name: "desktopicon"; Description: "Criar um atalho na Área de Trabalho"; GroupDescription: "Atalhos adicionais:"; Flags: checkedonce
 
 [Icons]
-Name: "{autoprograms}\\Nutribovinos"; Filename: "{app}\\$executableName"
-Name: "{autodesktop}\\Nutribovinos"; Filename: "{app}\\$executableName"; Tasks: desktopicon
+Name: "{autoprograms}\\Boi 888"; Filename: "{app}\\$executableName"
+Name: "{autodesktop}\\Boi 888"; Filename: "{app}\\$executableName"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\\$executableName"; Description: "Abrir Nutribovinos"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\\$executableName"; Description: "Abrir Boi 888"; Flags: nowait postinstall skipifsilent
 ''';
 }
 

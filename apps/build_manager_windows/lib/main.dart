@@ -12,7 +12,7 @@ class BuildManagerApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Gerenciador Nutribovinos',
+      title: 'Gerenciador Boi 888',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
