@@ -6,21 +6,16 @@ extension _MixerTabBuilder on _NutritionPageState {
     final formulation = snapshot?.formulation;
     final mixer = snapshot?.mixer;
     final formulationRows = {
-      for (final row in formulation?.foodRows ?? const <FormulationFoodRow>[])
-        row.foodKey: row,
+      for (final row in formulation?.foodRows ?? const <FormulationFoodRow>[]) row.foodKey: row,
     };
     final allocations = {
-      for (final row in mixer?.allocations ?? const <MixerFoodAllocation>[])
-        row.foodKey: row,
+      for (final row in mixer?.allocations ?? const <MixerFoodAllocation>[]) row.foodKey: row,
     };
-    final mixerFoods = _editableFoods
-        .where((food) => _effectiveMixerFoodKeys.contains(food.key))
-        .toList(growable: false);
+    final mixerFoods = _editableFoods.where((food) => _effectiveMixerFoodKeys.contains(food.key)).toList(growable: false);
 
     return _SectionCard(
       title: 'Misturador',
-      subtitle:
-          'Distribua o consumo médio de cada alimento entre as etapas de mistura. '
+      subtitle: 'Distribua o consumo médio de cada alimento entre as etapas de mistura. '
           'As colunas de batelada e participação são calculadas automaticamente.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,9 +45,7 @@ extension _MixerTabBuilder on _NutritionPageState {
   }
 
   Future<void> _showAddMixerFoodsDialog() async {
-    final availableFoods = _editableFoods
-        .where((food) => !_effectiveMixerFoodKeys.contains(food.key))
-        .toList(growable: false);
+    final availableFoods = _editableFoods.where((food) => !_effectiveMixerFoodKeys.contains(food.key)).toList(growable: false);
     final selectedKeys = <String>{};
     var query = '';
 
@@ -62,9 +55,7 @@ extension _MixerTabBuilder on _NutritionPageState {
         builder: (context, setDialogState) {
           final normalizedQuery = query.trim().toLowerCase();
           final filteredFoods = availableFoods.where((food) {
-            return normalizedQuery.isEmpty ||
-                food.name.toLowerCase().contains(normalizedQuery) ||
-                food.category.toLowerCase().contains(normalizedQuery);
+            return normalizedQuery.isEmpty || food.name.toLowerCase().contains(normalizedQuery) || food.category.toLowerCase().contains(normalizedQuery);
           }).toList(growable: false);
 
           return Dialog(
@@ -100,23 +91,19 @@ extension _MixerTabBuilder on _NutritionPageState {
                       child: filteredFoods.isEmpty
                           ? Center(
                               child: Text(
-                                availableFoods.isEmpty
-                                    ? 'Todos os alimentos já estão no misturador.'
-                                    : 'Nenhum alimento encontrado.',
+                                availableFoods.isEmpty ? 'Todos os alimentos já estão no misturador.' : 'Nenhum alimento encontrado.',
                               ),
                             )
                           : ListView.separated(
                               itemCount: filteredFoods.length,
-                              separatorBuilder: (_, __) =>
-                                  const Divider(height: 1),
+                              separatorBuilder: (_, __) => const Divider(height: 1),
                               itemBuilder: (context, index) {
                                 final food = filteredFoods[index];
                                 return CheckboxListTile(
                                   value: selectedKeys.contains(food.key),
                                   title: Text(food.name),
                                   subtitle: Text(food.category),
-                                  controlAffinity:
-                                      ListTileControlAffinity.leading,
+                                  controlAffinity: ListTileControlAffinity.leading,
                                   onChanged: (selected) {
                                     setDialogState(() {
                                       if (selected ?? false) {
@@ -221,8 +208,7 @@ class _MixerSpreadsheetLayout extends StatefulWidget {
   final TextEditingController Function(String key) controllerFor;
 
   @override
-  State<_MixerSpreadsheetLayout> createState() =>
-      _MixerSpreadsheetLayoutState();
+  State<_MixerSpreadsheetLayout> createState() => _MixerSpreadsheetLayoutState();
 }
 
 class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
@@ -248,8 +234,7 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
     return Scrollbar(
       controller: _horizontalScrollController,
       thumbVisibility: true,
-      notificationPredicate: (notification) =>
-          notification.metrics.axis == Axis.horizontal,
+      notificationPredicate: (notification) => notification.metrics.axis == Axis.horizontal,
       child: SingleChildScrollView(
         controller: _horizontalScrollController,
         scrollDirection: Axis.horizontal,
@@ -369,7 +354,7 @@ class _MixerReferenceTable extends StatelessWidget {
                           align: Alignment.center,
                           textAlign: TextAlign.center,
                           bold: true,
-                          color: _MixerSpreadsheetColors.group,
+                          color: _MixerSpreadsheetColors.title,
                         ),
                     ],
                   ),
@@ -397,8 +382,7 @@ class _MixerReferenceTable extends StatelessWidget {
                           width: _valueWidth,
                           height: rowHeight,
                           text: _formatMixerNumber(
-                            formulationRows[foods[index].key]
-                                ?.originalMatterIntakeKgPerDay,
+                            formulationRows[foods[index].key]?.originalMatterIntakeKgPerDay,
                             decimals: 3,
                           ),
                           align: Alignment.center,
@@ -466,13 +450,11 @@ class _MixerStageTable extends StatelessWidget {
   static const _batchWidth = 108.0;
   static const _shareWidth = 86.0;
 
-  double get _tableWidth =>
-      _foodWidth + _dailyWidth + _batchWidth + _shareWidth;
+  double get _tableWidth => _foodWidth + _dailyWidth + _batchWidth + _shareWidth;
 
   @override
   Widget build(BuildContext context) {
-    final capacity =
-        stage?.capacityKg ?? _parseMixerNumber(capacityController.text);
+    final capacity = stage?.capacityKg ?? _parseMixerNumber(capacityController.text);
     final dailyTotal = stage?.totalDailyKg ?? 0;
 
     return SizedBox(
@@ -563,8 +545,7 @@ class _MixerStageTable extends StatelessWidget {
     final dailyKg = _dailyAllocation(allocation);
     final batchKg = dailyTotal > 0 ? dailyKg / dailyTotal * capacity : null;
     final batchTotal = dailyTotal > 0 ? capacity : 0.0;
-    final share =
-        batchKg == null || batchTotal == 0 ? null : batchKg / batchTotal;
+    final share = batchKg == null || batchTotal == 0 ? null : batchKg / batchTotal;
 
     return _MixerGridDataRow(
       height: rowHeight,
@@ -580,9 +561,17 @@ class _MixerStageTable extends StatelessWidget {
           ),
         ),
         _MixerCellData(
-          text: _formatMixerNumber(batchKg, decimals: 1),
           width: _batchWidth,
-          align: Alignment.center,
+          child: _MixerBatchField(
+            value: batchKg,
+            onChanged: (value) {
+              if (capacity <= 0 || dailyTotal <= 0) {
+                return;
+              }
+              final dailyKg = value / capacity * dailyTotal;
+              controllerFor('${food.key}Mixer${stageNumber}DailyKg').text = _formatMixerNumber(dailyKg, decimals: 3);
+            },
+          ),
         ),
         _MixerCellData(
           text: _formatMixerPercent(share),
@@ -598,15 +587,13 @@ class _MixerStageTable extends StatelessWidget {
     required double capacity,
     required double dailyTotal,
   }) {
-    final batchKg =
-        dailyTotal > 0 ? previous.dailyKg / dailyTotal * capacity : null;
+    final batchKg = dailyTotal > 0 ? previous.dailyKg / dailyTotal * capacity : null;
     final batchTotal = dailyTotal > 0 ? capacity : 0.0;
-    final share =
-        batchKg == null || batchTotal == 0 ? null : batchKg / batchTotal;
+    final share = batchKg == null || batchTotal == 0 ? null : batchKg / batchTotal;
 
     return _MixerGridDataRow(
       height: rowHeight,
-      color: _MixerSpreadsheetColors.previous,
+      color: _MixerSpreadsheetColors.title,
       cells: [
         _MixerCellData(
           text: previous.label,
@@ -830,13 +817,11 @@ class _MixerDataCell extends StatelessWidget {
             data.text,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            textAlign: data.align == Alignment.center
-                ? TextAlign.center
-                : TextAlign.left,
+            textAlign: data.align == Alignment.center ? TextAlign.center : TextAlign.left,
             style: TextStyle(
               fontSize: 12,
               fontWeight: data.bold ? FontWeight.w800 : FontWeight.w500,
-              color: AppTheme.foreground,
+              color: const Color.fromARGB(255, 12, 12, 12),
             ),
           ),
     );
@@ -902,10 +887,103 @@ class _MixerInputField extends StatelessWidget {
       style: const TextStyle(fontSize: 12, color: AppTheme.foreground),
       decoration: const InputDecoration(
         isDense: true,
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        contentPadding: EdgeInsets.symmetric(horizontal: 2, vertical: 8),
+        filled: true,
+        fillColor: Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(4)),
+          borderSide: BorderSide(color: AppTheme.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(4)),
+          borderSide: BorderSide(color: AppTheme.line),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(4)),
+          borderSide: BorderSide(color: AppTheme.accentStrong, width: 1.2),
+        ),
+        contentPadding: EdgeInsets.symmetric(horizontal: 2, vertical: 7),
+      ),
+    );
+  }
+}
+
+class _MixerBatchField extends StatefulWidget {
+  const _MixerBatchField({required this.value, required this.onChanged});
+
+  final double? value;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<_MixerBatchField> createState() => _MixerBatchFieldState();
+}
+
+class _MixerBatchFieldState extends State<_MixerBatchField> {
+  late final TextEditingController _controller;
+  late final FocusNode _focusNode;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(
+      text: _formatMixerNumber(widget.value, decimals: 1),
+    );
+    _focusNode = FocusNode();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MixerBatchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.value != widget.value && !_focusNode.hasFocus) {
+      _controller.text = _formatMixerNumber(widget.value, decimals: 1);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _commit() {
+    final value = _parseMixerNumber(_controller.text);
+    if (value >= 0) {
+      widget.onChanged(value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: _controller,
+      focusNode: _focusNode,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 12, color: AppTheme.foreground),
+      onChanged: (text) {
+        if (text.trim().isNotEmpty) {
+          _commit();
+        }
+      },
+      onSubmitted: (_) => _commit(),
+      onEditingComplete: _commit,
+      decoration: const InputDecoration(
+        isDense: true,
+        filled: true,
+        fillColor: AppTheme.cardAlt,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(4)),
+          borderSide: BorderSide(color: AppTheme.line),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(4)),
+          borderSide: BorderSide(color: AppTheme.line),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.all(Radius.circular(4)),
+          borderSide: BorderSide(color: AppTheme.accentStrong, width: 1.2),
+        ),
+        contentPadding: EdgeInsets.symmetric(horizontal: 2, vertical: 7),
       ),
     );
   }
@@ -972,7 +1050,6 @@ class _MixerSpreadsheetColors {
   static const title = AppTheme.accentSoft;
   static const header = AppTheme.cardAlt;
   static const group = Color(0xFF263B28);
-  static const previous = Color(0xFF1A3021);
 }
 
 class _MixerFoodGroup {
@@ -987,13 +1064,10 @@ List<_MixerFoodGroup> _groupFoods(List<EditableFood> foods) {
   for (final food in foods) {
     groups.putIfAbsent(food.category, () => <EditableFood>[]).add(food);
   }
-  return groups.entries
-      .map((entry) => _MixerFoodGroup(name: entry.key, foods: entry.value))
-      .toList(growable: false);
+  return groups.entries.map((entry) => _MixerFoodGroup(name: entry.key, foods: entry.value)).toList(growable: false);
 }
 
-Color _rowColor(int index) =>
-    index.isEven ? AppTheme.card : _MixerSpreadsheetColors.header;
+Color _rowColor(int index) => index.isEven ? AppTheme.card : _MixerSpreadsheetColors.header;
 
 double _parseMixerNumber(String value) {
   final trimmed = value.trim();
@@ -1001,9 +1075,7 @@ double _parseMixerNumber(String value) {
     return 0;
   }
 
-  final normalized = trimmed.contains(',')
-      ? trimmed.replaceAll('.', '').replaceAll(',', '.')
-      : trimmed;
+  final normalized = trimmed.contains(',') ? trimmed.replaceAll('.', '').replaceAll(',', '.') : trimmed;
   return double.tryParse(normalized) ?? 0;
 }
 
