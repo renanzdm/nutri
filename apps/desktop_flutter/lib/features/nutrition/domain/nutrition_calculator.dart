@@ -479,6 +479,26 @@ class NutritionCalculator {
       'targetSodiumPct': mineralReferences['sodium'],
       'targetMagnesiumPct': mineralReferences['magnesium'],
     };
+    final customFoodValues = parameters['customFoodValues'];
+    if (customFoodValues is Map) {
+      final columnKeys = <String>{};
+      for (final rawFoodValues in customFoodValues.values) {
+        if (rawFoodValues is Map) {
+          columnKeys.addAll(rawFoodValues.keys.map((key) => key.toString()));
+        }
+      }
+
+      for (final columnKey in columnKeys) {
+        final level = dietItems.fold<double>(0, (sum, item) {
+          final rawFoodValues = customFoodValues[item.foodKey];
+          final rawValue =
+              rawFoodValues is Map ? rawFoodValues[columnKey] : null;
+          return sum + _numberFromValue(rawValue) * item.dietDryMatter;
+        });
+        values['customFoodColumn.$columnKey'] = level;
+      }
+    }
+
     final foodRows = dietItems.map((item) {
       final dryMatterIntakeKgPerDay = cmsKg * item.dietDryMatter;
       final originalMatterIntakeKgPerDay =
@@ -692,6 +712,10 @@ class NutritionCalculator {
   double _parameterNumber(Map<String, Object?> parameters, String key) {
     final value = parameters[key];
 
+    return _numberFromValue(value);
+  }
+
+  double _numberFromValue(Object? value) {
     if (value == null || value == '') {
       return 0;
     }

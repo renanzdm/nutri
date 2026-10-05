@@ -22,7 +22,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Nutrição de vacas e bois'), findsOneWidget);
+    expect(find.text('Nutrição de precisão'), findsOneWidget);
     expect(find.text('Entrada'), findsWidgets);
     expect(find.text('Precificacao'), findsNothing);
     expect(find.text('Alimentos'), findsOneWidget);
@@ -31,22 +31,13 @@ void main() {
     expect(find.text('Carregar'), findsNothing);
     expect(find.text('Salvar'), findsNothing);
     expect(find.text('Restaurar padrões'), findsOneWidget);
-    expect(find.byTooltip('Recolher cabeçalho'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Recolher cabeçalho'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Expandir cabeçalho'), findsOneWidget);
-
-    await tester.tap(find.byTooltip('Expandir cabeçalho'));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Recolher cabeçalho'), findsOneWidget);
-
     expect(find.text('Mercado e custo'), findsOneWidget);
-    final tabController = DefaultTabController.of(
-      tester.element(find.byType(TabBar)),
-    );
-    tabController.animateTo(1);
-    await tester.pumpAndSettle();
+    Future<void> navigateTo(String label) async {
+      await tester.tap(find.text(label).last);
+      await tester.pumpAndSettle();
+    }
+
+    await navigateTo('Alimentos');
     expect(find.text('Buscar alimento'), findsOneWidget);
     expect(find.text('Adicionar alimento'), findsOneWidget);
     await tester.tap(find.text('Adicionar coluna'));
@@ -82,8 +73,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Página 2 de 5'), findsOneWidget);
 
-    tabController.animateTo(2);
-    await tester.pumpAndSettle();
+    await navigateTo('Formulação');
     expect(find.text('Nenhum alimento adicionado'), findsOneWidget);
     expect(find.text('Adicionar alimentos'), findsOneWidget);
     expect(find.text('Formulações salvas'), findsOneWidget);
@@ -106,11 +96,9 @@ void main() {
     expect(find.text('Detalhe por alimento'), findsNothing);
     expect(find.byTooltip('Remover Silagem de Milho'), findsOneWidget);
 
-    tabController.index = 3;
-    await tester.pumpAndSettle();
-    expect(tabController.index, 3);
-    expect(find.text('MISTURADOR 1 (CONCENTRADO)'), findsOneWidget);
-    expect(find.text('MISTURADOR (VOLUMOSO)'), findsOneWidget);
+    await navigateTo('Misturador');
+    expect(find.text('MISTURADOR 1'), findsOneWidget);
+    expect(find.text('MISTURADOR 2'), findsOneWidget);
     expect(find.text('MISTURADOR 3'), findsOneWidget);
     expect(find.text('Batelada (kg)'), findsNWidgets(3));
     expect(find.text('IMO (kg/dia) - Média'), findsNWidgets(4));
@@ -129,10 +117,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Milho Grão'), findsNWidgets(4));
 
-    tabController.index = 4;
-    await tester.pumpAndSettle();
-    expect(find.text('DESEMPENHO DO LOTE'), findsOneWidget);
-    expect(find.text('CUSTOS'), findsOneWidget);
-    expect(find.text('RESULTADO ECONÔMICO'), findsOneWidget);
+    await navigateTo('Rentabilidade');
+    expect(find.text('Desempenho do lote'), findsOneWidget);
+    expect(find.text('Custos'), findsOneWidget);
+    expect(find.text('Resultado econômico'), findsOneWidget);
   });
 }

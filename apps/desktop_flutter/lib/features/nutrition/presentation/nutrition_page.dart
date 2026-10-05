@@ -1198,6 +1198,7 @@ class _NutritionPageState extends State<NutritionPage>
       'mixer3CapacityKg':
           _optionalDecimal(_controller('mixer3CapacityKg').text) ?? 0,
       'mixerFoodKeys': _effectiveMixerFoodKeys.toList(growable: false),
+      'customFoodValues': _buildCustomFoodValues(),
     };
 
     for (final food in _editableFoods) {

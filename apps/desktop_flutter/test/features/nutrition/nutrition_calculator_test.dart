@@ -178,6 +178,73 @@ void main() {
     expect(formulation.costPerDay, greaterThan(0));
   });
 
+  test('calculates custom food columns as weighted diet levels', () {
+    final formulation = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'customFoodValues': {
+                'cornSilage': {'custom_ndf': 10},
+                'cornGrain': {'custom_ndf': '20,5'},
+              },
+            },
+          ),
+        )
+        .snapshot
+        .formulation;
+
+    expect(
+      formulation['customFoodColumn.custom_ndf'],
+      closeTo(16.3, 1e-12),
+    );
+  });
+
+  test('treats missing or invalid custom column values as zero', () {
+    final formulation = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'customFoodValues': {
+                'cornSilage': {'custom_mineral': '10'},
+                'cornGrain': {'custom_mineral': 'invalido'},
+              },
+            },
+          ),
+        )
+        .snapshot
+        .formulation;
+
+    expect(
+      formulation['customFoodColumn.custom_mineral'],
+      closeTo(4, 1e-12),
+    );
+  });
+
+  test('supports multiple custom columns independently', () {
+    final formulation = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'customFoodValues': {
+                'cornSilage': {
+                  'custom_a': 2,
+                  'custom_b': 100,
+                },
+                'cornGrain': {
+                  'custom_a': 8,
+                  'custom_b': 50,
+                },
+              },
+            },
+          ),
+        )
+        .snapshot
+        .formulation;
+
+    expect(formulation['customFoodColumn.custom_a'], closeTo(5.6, 1e-12));
+    expect(formulation['customFoodColumn.custom_b'], closeTo(70, 1e-12));
+  });
+
   test('chains mixer 2 into the third stage without duplicating mixer 1', () {
     final mixer = calculator
         .calculate(

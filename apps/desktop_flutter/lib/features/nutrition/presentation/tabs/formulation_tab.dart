@@ -78,6 +78,7 @@ extension _FormulationTabBuilder on _NutritionPageState {
             _FormulationResultsPanel(
               formulation: formulation,
               isFinalDiet: _isFinalDiet,
+              customColumns: _customFoodColumns,
             ),
           ],
         ],
@@ -498,10 +499,12 @@ class _FormulationResultsPanel extends StatelessWidget {
   const _FormulationResultsPanel({
     required this.formulation,
     required this.isFinalDiet,
+    required this.customColumns,
   });
 
   final FormulationSnapshot? formulation;
   final bool isFinalDiet;
+  final List<FoodCustomColumn> customColumns;
 
   @override
   Widget build(BuildContext context) {
@@ -538,20 +541,40 @@ class _FormulationResultsPanel extends StatelessWidget {
       ];
     }).toList(growable: false);
 
+    final customRows = customColumns.map((column) {
+      final level = formulation!['customFoodColumn.${column.key}'];
+      return [
+        Text(column.header),
+        _ReadOnlyValueCell(
+          value: level == 0 ? null : level,
+          suffix: column.unit,
+        ),
+        const SizedBox.shrink(),
+        const SizedBox.shrink(),
+        const SizedBox.shrink(),
+      ];
+    }).toList(growable: false);
+    final allRows = [...rows, ...customRows];
+
     return _SectionCard(
       title: 'Resultados nutricionais',
       subtitle:
           'Compare o nível da dieta com as referências de final e adaptação para enxergar desequilíbrios rapidamente.',
-      child: _FoodTable(
-        columns: const [
-          'Nutriente',
-          'Nivel da dieta',
-          'Final',
-          'Adaptação',
-          'Status',
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _FoodTable(
+            columns: const [
+              'Nutriente',
+              'Nivel da dieta',
+              'Final',
+              'Adaptação',
+              'Status',
+            ],
+            hiddenColumnIndices: {isFinalDiet ? 3 : 2},
+            rows: allRows,
+          ),
         ],
-        hiddenColumnIndices: {isFinalDiet ? 3 : 2},
-        rows: rows,
       ),
     );
   }
