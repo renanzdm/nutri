@@ -71,6 +71,7 @@ flutter:
     - assets/branding/boi888_sidebar_background.png
     - assets/branding/boi888_cattle_header.png
     - assets/branding/boi888_logo_transparent.png
+    - assets/branding/nutribovinos_logo_transparente.png
 
   # To add assets to your application, add an assets section, like this:
   # assets:

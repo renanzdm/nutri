@@ -30,23 +30,23 @@ class NutribovinosApp extends StatelessWidget {
         AppRoute.nutrition.path: (_) {
           final navigationTab = ValueNotifier<int>(0);
           final resetRequest = ValueNotifier<int>(0);
-          return ValueListenableBuilder<int>(
-            valueListenable: navigationTab,
-            builder: (context, index, _) => AppShell(
-              selectedIndex: index,
-              moduleNavigation: true,
-              onModuleSelected: (selected) => navigationTab.value = selected,
-              onReset: () => resetRequest.value++,
-              child: index == 5
-                  ? const ReportsPage()
-                  : LicenseGate(
-                      config: config,
-                      child: NutritionPage(
+          return LicenseGate(
+            config: config,
+            child: ValueListenableBuilder<int>(
+              valueListenable: navigationTab,
+              builder: (context, index, _) => AppShell(
+                selectedIndex: index,
+                moduleNavigation: true,
+                onModuleSelected: (selected) => navigationTab.value = selected,
+                onReset: () => resetRequest.value++,
+                child: index == 5
+                    ? const ReportsPage()
+                    : NutritionPage(
                         repository: nutritionRepository,
                         navigationTab: navigationTab,
                         resetRequest: resetRequest,
                       ),
-                    ),
+              ),
             ),
           );
         },
