@@ -49,7 +49,12 @@ class GeneratedReportStore {
   Future<List<GeneratedReport>> list() async {
     final file = File(filePath);
     if (!await file.exists()) return const [];
-    final decoded = jsonDecode(await file.readAsString());
+    final contents = await file.readAsString();
+    // A process interruption can leave the file created but empty. Treat it
+    // like a missing report index so the reports page can still open.
+    if (contents.trim().isEmpty) return const [];
+
+    final decoded = jsonDecode(contents);
     if (decoded is! List) return const [];
     return decoded.whereType<Map>().map((item) {
       return GeneratedReport.fromJson(Map<String, dynamic>.from(item));
@@ -71,6 +76,18 @@ class GeneratedReportStore {
     await file.parent.create(recursive: true);
     await file.writeAsString(const JsonEncoder.withIndent('  ').convert(
       reports.map((report) => report.toJson()).toList(growable: false),
+    ));
+  }
+
+  Future<void> remove(String id) async {
+    final reports = await list();
+    final remaining = reports.where((report) => report.id != id).toList();
+    if (remaining.length == reports.length) return;
+
+    final file = File(filePath);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(
+      remaining.map((report) => report.toJson()).toList(growable: false),
     ));
   }
 }

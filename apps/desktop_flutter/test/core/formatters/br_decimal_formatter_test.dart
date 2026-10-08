@@ -9,6 +9,8 @@ void main() {
     expect(formatter.parseDecimal('32.5'), 32.5);
     expect(formatter.parseDecimal('1.250,75'), 1250.75);
     expect(formatter.parseDecimal('1,250.75'), 1250.75);
+    expect(formatter.parseDecimal('2.000.000.000'), 2000000000);
+    expect(formatter.parseDecimal('2.000.000.000,50'), 2000000000.5);
     expect(formatter.parseDecimal(''), isNull);
   });
 

@@ -67,6 +67,25 @@ void main() {
 
     expect(find.text('Todos os grupos'), findsOneWidget);
     expect(find.text('Página 1 de 5'), findsOneWidget);
+
+    final searchField = find.byWidgetPredicate(
+      (widget) =>
+          widget is TextField &&
+          widget.decoration?.labelText == 'Buscar alimento',
+    );
+    await tester.enterText(searchField, 'Milho');
+    await tester.pumpAndSettle();
+    expect(find.text('Milho'), findsOneWidget);
+
+    await navigateTo('Formulação');
+    await navigateTo('Alimentos');
+    expect(
+      tester.widget<TextField>(searchField).controller?.text,
+      'Milho',
+    );
+    await tester.tap(find.byTooltip('Limpar busca'));
+    await tester.pumpAndSettle();
+
     await tester.ensureVisible(find.byTooltip('Próxima página'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Próxima página'));

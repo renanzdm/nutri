@@ -518,7 +518,7 @@ class _FormulationResultsPanel extends StatelessWidget {
     }).map((reference) {
       final level = _currentValue(formulation!, reference);
       final target = reference.targetFor(formulation!, isFinal: isFinalDiet);
-      final status = _statusFor(level, target);
+      final status = reference.showStatus ? _statusFor(level, target) : null;
 
       return [
         Text(reference.label),
@@ -537,7 +537,10 @@ class _FormulationResultsPanel extends StatelessWidget {
           unit: reference.unit,
           multiplier: reference.multiplier,
         ),
-        _StatusCell(status: status),
+        if (status == null)
+          const SizedBox.shrink()
+        else
+          _StatusCell(status: status),
       ];
     }).toList(growable: false);
 
@@ -712,6 +715,7 @@ class _NutritionReference {
     this.adaptationTarget,
     this.finalValueKey,
     this.adaptationValueKey,
+    this.showStatus = true,
   });
 
   final String label;
@@ -722,6 +726,7 @@ class _NutritionReference {
   final _NutritionTarget? adaptationTarget;
   final String? finalValueKey;
   final String? adaptationValueKey;
+  final bool showStatus;
 
   _NutritionTarget? targetFor(
     FormulationSnapshot formulation, {
@@ -829,6 +834,7 @@ const _nutritionReferences = [
     unit: '%',
     multiplier: 100,
     finalValueKey: 'targetTdnPct',
+    showStatus: false,
   ),
   _NutritionReference(
     label: 'PB',
@@ -874,6 +880,7 @@ const _nutritionReferences = [
     multiplier: 100,
     finalTarget: _NutritionTarget(min: 0.06),
     adaptationTarget: _NutritionTarget(max: 0.05),
+    showStatus: false,
   ),
   _NutritionReference(
     label: 'Cálcio (Ca)',

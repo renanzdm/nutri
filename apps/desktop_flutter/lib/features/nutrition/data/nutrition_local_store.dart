@@ -25,7 +25,15 @@ class NutritionLocalStore {
       return {};
     }
 
-    final decoded = jsonDecode(await file.readAsString());
+    final contents = await file.readAsString();
+    // A process interruption can leave the file created but empty. Treat it
+    // like a missing profile so startup can recover instead of crashing in
+    // jsonDecode with "The document is empty".
+    if (contents.trim().isEmpty) {
+      return {};
+    }
+
+    final decoded = jsonDecode(contents);
 
     if (decoded is! Map<String, dynamic>) {
       return {};

@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
+import '../../../core/formatters/br_decimal_formatter.dart';
 import 'nutrition_constants.dart';
 import 'nutrition_inputs.dart';
 import 'nutrition_snapshot.dart';
 
 class NutritionCalculator {
   const NutritionCalculator();
+
+  static const _decimalFormatter = BrDecimalFormatter();
 
   NutritionCalculationResult calculate(NutritionInputs input) {
     final entrada = _calculateEntrada(input);
@@ -724,7 +727,7 @@ class NutritionCalculator {
       return value.toDouble();
     }
 
-    final parsed = double.tryParse(value.toString().replaceAll(',', '.'));
+    final parsed = _decimalFormatter.parseDecimal(value.toString());
 
     return parsed != null && parsed.isFinite ? parsed : 0;
   }

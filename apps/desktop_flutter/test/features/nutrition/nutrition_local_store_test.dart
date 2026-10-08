@@ -28,4 +28,19 @@ void main() {
     expect(loaded['cornSilagePrice'], 0.25);
     expect(loaded['notes'], 'cenario local');
   });
+
+  test('loads an empty profile file as an empty profile', () async {
+    final tempDir = await Directory.systemTemp.createTemp('nutribovinos_test_');
+    final path = '${tempDir.path}${Platform.pathSeparator}nutrition.json';
+    await File(path).writeAsString('');
+    final store = NutritionLocalStore(filePath: path);
+
+    addTearDown(() async {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    expect(await store.loadProfile(), isEmpty);
+  });
 }

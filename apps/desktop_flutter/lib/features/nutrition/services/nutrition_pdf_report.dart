@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../domain/editable_food.dart';
 import '../domain/nutrition_inputs.dart';
 import '../domain/nutrition_snapshot.dart';
 
@@ -14,6 +15,7 @@ class NutritionPdfReport {
     required NutritionSnapshot snapshot,
     required Map<String, String> foodNames,
     required Map<String, String> foodCategories,
+    List<FoodCustomColumn> customColumns = const [],
     DateTime? generatedAt,
   }) async {
     final date = generatedAt ?? DateTime.now();
@@ -115,7 +117,10 @@ class NutritionPdfReport {
           ),
           pw.SizedBox(height: 20),
           _sectionTitle('Níveis nutricionais'),
-          _nutritionTable(formulation),
+          _nutritionTable(
+            formulation,
+            customColumns: customColumns,
+          ),
           pw.SizedBox(height: 20),
           _sectionTitle('Composição por misturador'),
           _mixerTable(
@@ -333,7 +338,10 @@ class NutritionPdfReport {
     );
   }
 
-  pw.Widget _nutritionTable(FormulationSnapshot formulation) {
+  pw.Widget _nutritionTable(
+    FormulationSnapshot formulation, {
+    required List<FoodCustomColumn> customColumns,
+  }) {
     const nutrients = [
       ('NDT', 'tdnPct', '%', 100.0),
       ('Proteína bruta', 'proteinPct', '%', 100.0),
@@ -349,21 +357,35 @@ class NutritionPdfReport {
       ('Vitamina A', 'vitaminAUiKg', 'UI/kg', 1.0),
     ];
 
+    final rows = nutrients
+        .map(
+          (nutrient) => [
+            nutrient.$1,
+            _nullableMeasure(
+              formulation[nutrient.$2] == null
+                  ? null
+                  : formulation[nutrient.$2]! * nutrient.$4,
+              nutrient.$3,
+            ),
+          ],
+        )
+        .toList(growable: true);
+
+    rows.addAll(
+      customColumns.map(
+        (column) => [
+          column.header,
+          _customMeasure(
+            formulation['customFoodColumn.${column.key}'],
+            column.unit,
+          ),
+        ],
+      ),
+    );
+
     return _table(
       const ['Indicador', 'Nível da dieta'],
-      nutrients
-          .map(
-            (nutrient) => [
-              nutrient.$1,
-              _nullableMeasure(
-                formulation[nutrient.$2] == null
-                    ? null
-                    : formulation[nutrient.$2]! * nutrient.$4,
-                nutrient.$3,
-              ),
-            ],
-          )
-          .toList(growable: false),
+      rows,
       columnWidths: const {0: pw.FlexColumnWidth(2)},
     );
   }
@@ -537,6 +559,11 @@ class NutritionPdfReport {
 
   static String _nullableNumber(double? value) =>
       value == null ? '--' : _formatNumber(value);
+
+  static String _customMeasure(double? value, String unit) {
+    if (value == null) return '--';
+    return unit.trim().isEmpty ? _formatNumber(value) : _measure(value, unit);
+  }
 
   static String _formatNumber(double value, {int decimals = 2}) {
     final negative = value < 0;

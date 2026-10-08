@@ -7,9 +7,9 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../core/formatters/br_decimal_formatter.dart';
 import '../../../shared/theme/app_theme.dart';
+import '../data/generated_report_store.dart';
 import '../data/nutrition_catalog_loader.dart';
 import '../data/nutrition_local_store.dart';
-import '../data/generated_report_store.dart';
 import '../data/saved_formulation_repository.dart';
 import '../domain/editable_food.dart';
 import '../domain/nutrition_inputs.dart';
@@ -489,6 +489,7 @@ class _NutritionPageState extends State<NutritionPage>
               ),
               Expanded(
                 child: TabBarView(
+                  physics: const NeverScrollableScrollPhysics(),
                   controller: _tabController,
                   children: [
                     _TabBody(child: _buildEntradaTab()),
@@ -923,6 +924,7 @@ class _NutritionPageState extends State<NutritionPage>
         foodCategories: {
           for (final food in _editableFoods) food.key: food.category,
         },
+        customColumns: List.unmodifiable(_customFoodColumns),
         generatedAt: now,
       );
       final fileName = _pdfFileName(now);

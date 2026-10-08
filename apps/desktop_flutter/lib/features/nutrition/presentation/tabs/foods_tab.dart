@@ -25,13 +25,17 @@ class _FoodsTab extends StatefulWidget {
   State<_FoodsTab> createState() => _FoodsTabState();
 }
 
-class _FoodsTabState extends State<_FoodsTab> {
+class _FoodsTabState extends State<_FoodsTab>
+    with AutomaticKeepAliveClientMixin<_FoodsTab> {
   static const _pageSize = 8;
 
   final _searchController = TextEditingController();
   String _query = '';
   String? _category;
   int _page = 0;
+
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void dispose() {
@@ -41,23 +45,33 @@ class _FoodsTabState extends State<_FoodsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final categories = widget.foods.map((food) => food.category).toSet().toList(growable: false)..sort();
+    super.build(context);
+    final categories = widget.foods
+        .map((food) => food.category)
+        .toSet()
+        .toList(growable: false)
+      ..sort();
     final normalizedQuery = _query.trim().toLowerCase();
     final filteredFoods = widget.foods.where((food) {
       final matchesCategory = _category == null || food.category == _category;
-      final matchesQuery =
-          normalizedQuery.isEmpty || food.name.toLowerCase().contains(normalizedQuery) || food.category.toLowerCase().contains(normalizedQuery);
+      final matchesQuery = normalizedQuery.isEmpty ||
+          food.name.toLowerCase().contains(normalizedQuery) ||
+          food.category.toLowerCase().contains(normalizedQuery);
       return matchesCategory && matchesQuery;
     }).toList(growable: false);
-    final pageCount = filteredFoods.isEmpty ? 1 : ((filteredFoods.length + _pageSize - 1) ~/ _pageSize);
+    final pageCount = filteredFoods.isEmpty
+        ? 1
+        : ((filteredFoods.length + _pageSize - 1) ~/ _pageSize);
     final start = _page * _pageSize;
     final proposedEnd = start + _pageSize;
-    final end = proposedEnd > filteredFoods.length ? filteredFoods.length : proposedEnd;
+    final end =
+        proposedEnd > filteredFoods.length ? filteredFoods.length : proposedEnd;
     final visibleFoods = filteredFoods.sublist(start, end);
 
     return _SectionCard(
       title: 'Alimentos',
-      subtitle: 'Consulte e edite a composição nutricional por grupos de alimentos.',
+      subtitle:
+          'Consulte e edite a composição nutricional por grupos de alimentos.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -77,7 +91,9 @@ class _FoodsTabState extends State<_FoodsTab> {
               ),
               const SizedBox(width: 8),
               IconButton.filled(
-                onPressed: _page >= pageCount - 1 ? null : () => setState(() => _page += 1),
+                onPressed: _page >= pageCount - 1
+                    ? null
+                    : () => setState(() => _page += 1),
                 tooltip: 'Próxima página',
                 icon: const Icon(Icons.chevron_right),
               ),
@@ -319,8 +335,11 @@ class _DerivedPercentageCell extends StatelessWidget {
         builder: (context, _, __) {
           final value = _parsePercent(valueController.text);
           final factor = _parsePercent(factorController.text);
-          final derived = value == null || factor == null ? null : value * factor / 100;
-          final text = derived == null ? '--' : '${derived.toStringAsFixed(2).replaceAll('.', ',')} %';
+          final derived =
+              value == null || factor == null ? null : value * factor / 100;
+          final text = derived == null
+              ? '--'
+              : '${derived.toStringAsFixed(2).replaceAll('.', ',')} %';
 
           return SizedBox(
             width: 120,
@@ -397,7 +416,8 @@ class _NewFoodDialogState extends State<_NewFoodDialog> {
     for (final field in _fields) field.$1: TextEditingController(),
   };
   late final Map<String, TextEditingController> _customControllers = {
-    for (final column in widget.customColumns) column.key: TextEditingController(),
+    for (final column in widget.customColumns)
+      column.key: TextEditingController(),
   };
 
   @override
@@ -455,8 +475,10 @@ class _NewFoodDialogState extends State<_NewFoodDialog> {
                               ),
                             )
                             .toList(growable: false),
-                        onChanged: (value) => setState(() => _selectedCategory = value),
-                        validator: (value) => value == null ? 'Selecione um grupo' : null,
+                        onChanged: (value) =>
+                            setState(() => _selectedCategory = value),
+                        validator: (value) =>
+                            value == null ? 'Selecione um grupo' : null,
                       ),
                     ),
                   ],
@@ -472,7 +494,8 @@ class _NewFoodDialogState extends State<_NewFoodDialog> {
                 LayoutBuilder(
                   builder: (context, constraints) {
                     final columns = constraints.maxWidth >= 760 ? 3 : 2;
-                    final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+                    final width =
+                        (constraints.maxWidth - (columns - 1) * 12) / columns;
                     return Wrap(
                       spacing: 12,
                       runSpacing: 12,
@@ -482,7 +505,8 @@ class _NewFoodDialogState extends State<_NewFoodDialog> {
                             width: width,
                             child: TextFormField(
                               controller: _controllers[field.$1],
-                              keyboardType: const TextInputType.numberWithOptions(
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
                                 decimal: true,
                               ),
                               inputFormatters: [
@@ -512,7 +536,8 @@ class _NewFoodDialogState extends State<_NewFoodDialog> {
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final columns = constraints.maxWidth >= 760 ? 3 : 2;
-                      final width = (constraints.maxWidth - (columns - 1) * 12) / columns;
+                      final width =
+                          (constraints.maxWidth - (columns - 1) * 12) / columns;
                       return Wrap(
                         spacing: 12,
                         runSpacing: 12,
@@ -560,7 +585,8 @@ class _NewFoodDialogState extends State<_NewFoodDialog> {
       controller: controller,
       maxLength: 80,
       decoration: InputDecoration(labelText: label, hintText: hint),
-      validator: (value) => value == null || value.trim().isEmpty ? 'Campo obrigatório' : null,
+      validator: (value) =>
+          value == null || value.trim().isEmpty ? 'Campo obrigatório' : null,
     );
   }
 
@@ -577,9 +603,12 @@ class _NewFoodDialogState extends State<_NewFoodDialog> {
       'mixer2DailyKg': '',
       'mixer3DailyKg': '',
       'customValues': {
-        for (final column in widget.customColumns) column.key: _customControllers[column.key]!.text.trim(),
+        for (final column in widget.customColumns)
+          column.key: _customControllers[column.key]!.text.trim(),
       },
-      for (final entry in _controllers.entries) entry.key: entry.value.text.trim().isEmpty ? '0' : entry.value.text.trim(),
+      for (final entry in _controllers.entries)
+        entry.key:
+            entry.value.text.trim().isEmpty ? '0' : entry.value.text.trim(),
     };
     Navigator.of(context).pop(EditableFood.fromJson(values));
   }
@@ -623,7 +652,9 @@ class _NewFoodColumnDialogState extends State<_NewFoodColumnDialog> {
                   labelText: 'Nome da coluna',
                   hintText: 'Ex.: Fonte, lote ou observação',
                 ),
-                validator: (value) => value == null || value.trim().isEmpty ? 'Campo obrigatório' : null,
+                validator: (value) => value == null || value.trim().isEmpty
+                    ? 'Campo obrigatório'
+                    : null,
               ),
               TextFormField(
                 controller: _unitController,

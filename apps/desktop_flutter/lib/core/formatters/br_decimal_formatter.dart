@@ -13,13 +13,29 @@ class BrDecimalFormatter {
         ? lastComma > lastDot
             ? input.replaceAll('.', '').replaceAll(',', '.')
             : input.replaceAll(',', '')
-        : input.replaceAll(',', '.');
+        : lastComma >= 0
+            ? input.replaceAll(',', '.')
+            : _normalizeDots(input);
 
     if (normalized.isEmpty) {
       return null;
     }
 
     return double.tryParse(normalized);
+  }
+
+  String _normalizeDots(String input) {
+    final dotCount = '.'.allMatches(input).length;
+    if (dotCount > 1) {
+      return input.replaceAll('.', '');
+    }
+
+    final dotIndex = input.indexOf('.');
+    if (dotIndex >= 0 && input.length - dotIndex - 1 == 3) {
+      return input.replaceAll('.', '');
+    }
+
+    return input;
   }
 
   double? parsePercent(String value) {

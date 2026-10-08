@@ -48,6 +48,48 @@ class _ReportsPageState extends State<ReportsPage> {
     if (Platform.isWindows) await Process.run('explorer.exe', [report.path]);
   }
 
+  Future<void> _removeReport(GeneratedReport report) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Remover relatório da lista?'),
+        content: Text(
+          'O PDF "${report.fileName}" será removido apenas desta lista. '
+          'O arquivo salvo no computador continuará disponível.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Remover'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    try {
+      await _store.remove(report.id);
+      if (!mounted) return;
+      setState(() {
+        _reports = _reports
+            .where((current) => current.id != report.id)
+            .toList(growable: false);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Relatório removido da lista.')),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Não foi possível remover o relatório: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(34, 28, 34, 26),
@@ -107,10 +149,21 @@ class _ReportsPageState extends State<ReportsPage> {
               style: const TextStyle(fontWeight: FontWeight.w700)),
           subtitle: Text('${_formatDate(report.generatedAt)}\n${report.path}'),
           isThreeLine: true,
-          trailing: FilledButton.icon(
-              onPressed: () => _openReport(report),
-              icon: const Icon(Icons.open_in_new, size: 18),
-              label: const Text('Abrir')),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                onPressed: () => _removeReport(report),
+                tooltip: 'Remover da lista',
+                icon: const Icon(Icons.delete_outline),
+              ),
+              FilledButton.icon(
+                onPressed: () => _openReport(report),
+                icon: const Icon(Icons.open_in_new, size: 18),
+                label: const Text('Abrir'),
+              ),
+            ],
+          ),
         ));
       },
     );

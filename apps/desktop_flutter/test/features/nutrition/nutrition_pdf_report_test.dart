@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nutribovinos_desktop/features/nutrition/domain/editable_food.dart';
 import 'package:nutribovinos_desktop/features/nutrition/domain/nutrition_calculator.dart';
 import 'package:nutribovinos_desktop/features/nutrition/domain/nutrition_inputs.dart';
 import 'package:nutribovinos_desktop/features/nutrition/services/nutrition_pdf_report.dart';
@@ -27,6 +28,10 @@ void main() {
         'cornGrainPrice': 1.1,
         'cornGrainTdn': 0.88,
         'cornGrainProtein': 0.09,
+        'customFoodValues': {
+          'cornSilage': {'source': 'ProduÃ§Ã£o prÃ³pria'},
+          'cornGrain': {'source': 'Mercado'},
+        },
       },
     );
     final snapshot = const NutritionCalculator().calculate(inputs).snapshot;
@@ -42,6 +47,9 @@ void main() {
         'cornSilage': 'Volumoso',
         'cornGrain': 'Concentrado',
       },
+      customColumns: const [
+        FoodCustomColumn(key: 'source', name: 'Origem'),
+      ],
       generatedAt: DateTime(2026, 8, 11, 10, 30),
     );
 
