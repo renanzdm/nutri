@@ -189,6 +189,10 @@ class _NutritionPageState extends State<NutritionPage>
     _controller('${food.key}DietDryMatter', '');
     _controller('${food.key}Tdn', food.tdnPct);
     _controller('${food.key}Protein', food.proteinPct);
+    _controller(
+      '${food.key}NnpEquivalentProtein',
+      food.nnpEquivalentProteinGKg,
+    );
     _controller('${food.key}RumenProtein', food.rumenProteinPct);
     _controller('${food.key}Fiber', food.fiberPct);
     _controller('${food.key}EffectiveFiber', food.effectiveFiberPct);
@@ -1107,6 +1111,8 @@ class _NutritionPageState extends State<NutritionPage>
       _controller('${food.key}DietDryMatter').text = '';
       _controller('${food.key}Tdn').text = food.tdnPct;
       _controller('${food.key}Protein').text = food.proteinPct;
+      _controller('${food.key}NnpEquivalentProtein').text =
+          food.nnpEquivalentProteinGKg;
       _controller('${food.key}RumenProtein').text = food.rumenProteinPct;
       _controller('${food.key}Fiber').text = food.fiberPct;
       _controller('${food.key}EffectiveFiber').text = food.effectiveFiberPct;

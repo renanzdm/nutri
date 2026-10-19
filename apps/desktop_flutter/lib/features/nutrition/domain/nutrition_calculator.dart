@@ -432,6 +432,7 @@ class NutritionCalculator {
     final values = <String, double?>{
       'tdnPct': nutrient('Tdn'),
       'proteinPct': nutrient('Protein'),
+      'nnpEquivalentProteinGKg': nutrient('NnpEquivalentProtein'),
       'rumenProteinPct': nutrient('RumenProtein'),
       'rumenProteinToTdnRatio': () {
         final tdn = nutrient('Tdn');
@@ -516,6 +517,8 @@ class NutritionCalculator {
       final contributions = <String, double?>{
         'tdnPct': _foodContribution(parameters, item, 'Tdn'),
         'proteinPct': _foodContribution(parameters, item, 'Protein'),
+        'nnpEquivalentProteinGKg':
+            _foodContribution(parameters, item, 'NnpEquivalentProtein'),
         'rumenProteinPct': _foodProductContribution(
           parameters,
           item,

@@ -103,6 +103,29 @@ void main() {
     expect(row['effectiveFiberPct'], closeTo(0.12, 1e-12));
   });
 
+  test('calculates NPP as a weighted dietary value and food contribution', () {
+    final formulation = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'cornSilageNnpEquivalentProtein': 100,
+              'cornGrainNnpEquivalentProtein': 200,
+            },
+          ),
+        )
+        .snapshot
+        .formulation;
+    final cornSilageRow = formulation.foodRows.firstWhere(
+      (row) => row.foodKey == 'cornSilage',
+    );
+
+    expect(formulation['nnpEquivalentProteinGKg'], closeTo(160, 1e-12));
+    expect(
+      cornSilageRow['nnpEquivalentProteinGKg'],
+      closeTo(40, 1e-12),
+    );
+  });
+
   test('calculates rentability without any API dependency', () {
     final rentability =
         calculator.calculate(_referenceInput()).snapshot.rentability;
@@ -409,6 +432,8 @@ Map<String, Object?> _parametersFromFoods(List<EditableFood> foods) {
     parameters['${food.key}DietDryMatter'] = _percent(food.dietPct);
     parameters['${food.key}Tdn'] = _percent(food.tdnPct);
     parameters['${food.key}Protein'] = _percent(food.proteinPct);
+    parameters['${food.key}NnpEquivalentProtein'] =
+        food.nnpEquivalentProteinGKg;
     parameters['${food.key}RumenProtein'] = _percent(food.rumenProteinPct);
     parameters['${food.key}Fiber'] = _percent(food.fiberPct);
     parameters['${food.key}EffectiveFiber'] = _percent(food.effectiveFiberPct);

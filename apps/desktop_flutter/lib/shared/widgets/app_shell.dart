@@ -88,8 +88,14 @@ class _ShellNavigation extends StatelessWidget {
               label: Text('Formulação'),
             ),
             NavigationRailDestination(
-              icon: Icon(Icons.local_cafe),
-              selectedIcon: Icon(Icons.local_cafe),
+              icon: ImageIcon(
+                AssetImage('assets/branding/mixer_wagon_icon.png'),
+                size: 30,
+              ),
+              selectedIcon: ImageIcon(
+                AssetImage('assets/branding/mixer_wagon_icon.png'),
+                size: 30,
+              ),
               label: Text('Misturador'),
             ),
             NavigationRailDestination(
@@ -201,9 +207,7 @@ class _ShellDestinationList extends StatelessWidget {
         return Semantics(
           button: true,
           selected: selected,
-          label: destination.label is Text
-              ? (destination.label as Text).data
-              : null,
+          label: destination.label is Text ? (destination.label as Text).data : null,
           child: SizedBox(
             height: 52,
             child: Stack(
@@ -237,26 +241,18 @@ class _ShellDestinationList extends StatelessWidget {
                             children: [
                               IconTheme(
                                 data: IconThemeData(
-                                  color: selected
-                                      ? AppTheme.foreground
-                                      : Colors.white70,
+                                  color: selected ? AppTheme.foreground : Colors.white70,
                                   size: 24,
                                 ),
-                                child: selected
-                                    ? destination.selectedIcon
-                                    : destination.icon,
+                                child: selected ? destination.selectedIcon : destination.icon,
                               ),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: DefaultTextStyle.merge(
                                   style: TextStyle(
                                     fontSize: 20.0,
-                                    color: selected
-                                        ? AppTheme.foreground
-                                        : Colors.white70,
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
+                                    color: selected ? AppTheme.foreground : Colors.white70,
+                                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
                                   ),
                                   child: destination.label,
                                 ),

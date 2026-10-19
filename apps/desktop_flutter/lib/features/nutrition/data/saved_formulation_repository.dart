@@ -175,7 +175,7 @@ class SavedFormulationRepository implements NutritionRepository {
     final database = await _databaseFactory.openDatabase(
       databasePath,
       options: OpenDatabaseOptions(
-        version: 3,
+        version: 4,
         onCreate: (database, version) async {
           await database.execute('''
 CREATE TABLE formulations (
@@ -202,6 +202,11 @@ CREATE TABLE formulations (
               "ALTER TABLE formulations ADD COLUMN client_name TEXT NOT NULL DEFAULT 'Sem cliente'",
             );
           }
+          if (oldVersion >= 2 && oldVersion < 4) {
+            await database.execute(
+              "ALTER TABLE custom_foods ADD COLUMN nnpEquivalentProteinGKg TEXT NOT NULL DEFAULT '0'",
+            );
+          }
         },
       ),
     );
@@ -219,6 +224,7 @@ CREATE TABLE formulations (
       'mixer3DailyKg',
       'tdnPct',
       'proteinPct',
+      'nnpEquivalentProteinGKg',
       'rumenProteinPct',
       'fiberPct',
       'effectiveFiberPct',

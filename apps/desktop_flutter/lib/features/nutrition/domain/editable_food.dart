@@ -39,6 +39,7 @@ class EditableFood {
     this.mixer3DailyKg = '',
     this.tdnPct = '0',
     this.proteinPct = '0',
+    this.nnpEquivalentProteinGKg = '0',
     this.rumenProteinPct = '0',
     this.fiberPct = '0',
     this.effectiveFiberPct = '0',
@@ -82,6 +83,7 @@ class EditableFood {
       mixer3DailyKg: value('mixer3DailyKg', ''),
       tdnPct: value('tdnPct'),
       proteinPct: value('proteinPct'),
+      nnpEquivalentProteinGKg: value('nnpEquivalentProteinGKg'),
       rumenProteinPct: value('rumenProteinPct'),
       fiberPct: value('fiberPct'),
       effectiveFiberPct: value('effectiveFiberPct'),
@@ -128,6 +130,7 @@ class EditableFood {
   final String mixer3DailyKg;
   final String tdnPct;
   final String proteinPct;
+  final String nnpEquivalentProteinGKg;
   final String rumenProteinPct;
   final String fiberPct;
   final String effectiveFiberPct;
@@ -164,6 +167,7 @@ class EditableFood {
         'mixer3DailyKg': mixer3DailyKg,
         'tdnPct': tdnPct,
         'proteinPct': proteinPct,
+        'nnpEquivalentProteinGKg': nnpEquivalentProteinGKg,
         'rumenProteinPct': rumenProteinPct,
         'fiberPct': fiberPct,
         'effectiveFiberPct': effectiveFiberPct,
@@ -201,6 +205,7 @@ const percentCompositionSuffixes = [
 ];
 
 const directCompositionSuffixes = [
+  'NnpEquivalentProtein',
   'Calcium',
   'Phosphorus',
   'Potassium',

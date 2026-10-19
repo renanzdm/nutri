@@ -345,6 +345,7 @@ class NutritionPdfReport {
     const nutrients = [
       ('NDT', 'tdnPct', '%', 100.0),
       ('Proteína bruta', 'proteinPct', '%', 100.0),
+      ('NPP', 'nnpEquivalentProteinGKg', 'g/kg', 1.0),
       ('PDR', 'rumenProteinPct', '%', 100.0),
       ('FDN', 'fiberPct', '%', 100.0),
       ('FDN efetiva', 'effectiveFiberPct', '%', 100.0),

@@ -55,6 +55,7 @@ void main() {
       dryMatterPct: '88',
       dietPct: '',
       proteinPct: '20',
+      nnpEquivalentProteinGKg: '2810',
     );
 
     await repository.addCustomFood(food);
@@ -65,6 +66,7 @@ void main() {
     expect(foods.single.name, 'Alimento Teste');
     expect(foods.single.price, '1,25');
     expect(foods.single.proteinPct, '20');
+    expect(foods.single.nnpEquivalentProteinGKg, '2810');
   });
 
   test('upgrades the formulation database without losing saved data', () async {

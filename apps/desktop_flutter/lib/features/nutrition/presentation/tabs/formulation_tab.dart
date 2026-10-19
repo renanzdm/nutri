@@ -514,7 +514,7 @@ class _FormulationResultsPanel extends StatelessWidget {
 
     final rows = _nutritionReferences.where((reference) {
       final level = _currentValue(formulation!, reference);
-      return level != null && level != 0;
+      return level != null && (level != 0 || reference.showWhenZero);
     }).map((reference) {
       final level = _currentValue(formulation!, reference);
       final target = reference.targetFor(formulation!, isFinal: isFinalDiet);
@@ -716,6 +716,7 @@ class _NutritionReference {
     this.finalValueKey,
     this.adaptationValueKey,
     this.showStatus = true,
+    this.showWhenZero = false,
   });
 
   final String label;
@@ -727,6 +728,7 @@ class _NutritionReference {
   final String? finalValueKey;
   final String? adaptationValueKey;
   final bool showStatus;
+  final bool showWhenZero;
 
   _NutritionTarget? targetFor(
     FormulationSnapshot formulation, {
@@ -843,6 +845,12 @@ const _nutritionReferences = [
     multiplier: 100,
     finalValueKey: 'targetProteinPct',
     adaptationValueKey: 'adaptationProteinPct',
+  ),
+  _NutritionReference(
+    label: 'NPP',
+    valueKey: 'nnpEquivalentProteinGKg',
+    unit: 'g/kg',
+    showStatus: false,
   ),
   _NutritionReference(
     label: 'PDR',
