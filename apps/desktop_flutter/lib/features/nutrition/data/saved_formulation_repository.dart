@@ -203,9 +203,7 @@ CREATE TABLE formulations (
             );
           }
           if (oldVersion >= 2 && oldVersion < 4) {
-            await database.execute(
-              "ALTER TABLE custom_foods ADD COLUMN nnpEquivalentProteinGKg TEXT NOT NULL DEFAULT '0'",
-            );
+            await _addCustomFoodNnpColumnIfMissing(database);
           }
         },
       ),
@@ -260,6 +258,20 @@ CREATE TABLE custom_foods (
 ''');
     await database.execute(
       'CREATE INDEX idx_custom_foods_name ON custom_foods(name COLLATE NOCASE)',
+    );
+  }
+
+  Future<void> _addCustomFoodNnpColumnIfMissing(Database database) async {
+    final columns = await database.rawQuery('PRAGMA table_info(custom_foods)');
+    final hasNnpColumn = columns.any(
+      (column) => column['name']?.toString() == 'nnpEquivalentProteinGKg',
+    );
+    if (hasNnpColumn) {
+      return;
+    }
+
+    await database.execute(
+      "ALTER TABLE custom_foods ADD COLUMN nnpEquivalentProteinGKg TEXT NOT NULL DEFAULT '0'",
     );
   }
 

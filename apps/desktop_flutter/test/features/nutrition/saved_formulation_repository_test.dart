@@ -109,4 +109,47 @@ CREATE TABLE formulations (
     expect((await repository.list()).single.name, 'Dieta preservada');
     expect(await repository.listCustomFoods(), isEmpty);
   });
+
+  test('does not add the NNP column twice after a partial upgrade', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'nutribovinos-partial-upgrade-',
+    );
+    final databasePath = '${directory.path}${Platform.pathSeparator}test.db';
+    sqfliteFfiInit();
+    final oldDatabase = await databaseFactoryFfi.openDatabase(
+      databasePath,
+      options: OpenDatabaseOptions(
+        version: 3,
+        onCreate: (database, version) async {
+          await database.execute('''
+CREATE TABLE formulations (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL,
+  payload_json TEXT NOT NULL
+)
+''');
+          await database.execute('''
+CREATE TABLE custom_foods (
+  foodKey TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  category TEXT NOT NULL,
+  nnpEquivalentProteinGKg TEXT NOT NULL DEFAULT '0',
+  createdAt TEXT NOT NULL
+)
+''');
+        },
+      ),
+    );
+    await oldDatabase.close();
+
+    final repository = SavedFormulationRepository(databasePath: databasePath);
+    addTearDown(() async {
+      await repository.close();
+      await directory.delete(recursive: true);
+    });
+
+    expect(await repository.listCustomFoods(), isEmpty);
+  });
 }
