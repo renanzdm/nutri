@@ -11,6 +11,22 @@ class SigningKeyStore {
 
   final String baseDirectory;
 
+  // These values are supplied with --dart-define when the Build Manager is
+  // packaged. They become part of the executable and take precedence over
+  // the local key file when both are present.
+  static const _embeddedPrivateKey = '6rY9TA3idddtOi353/VTYFHjTGkU682eIIZqFDVqldw=';
+  static const _embeddedPublicKey = 'YwuqevzWmL73i4IoKRpH/P1aluuq/axBW6yHjWrpuyE=';
+
+  static SigningKeys? get embeddedKeys {
+    if (_embeddedPrivateKey.trim().isEmpty || _embeddedPublicKey.trim().isEmpty) {
+      return null;
+    }
+    return const SigningKeys(
+      privateKeyBase64: _embeddedPrivateKey,
+      publicKeyBase64: _embeddedPublicKey,
+    );
+  }
+
   String get keyFilePath =>
       '$baseDirectory${Platform.pathSeparator}signing-keys.json';
 
@@ -23,6 +39,10 @@ class SigningKeyStore {
   }
 
   Future<SigningKeys?> load() async {
+    final embedded = embeddedKeys;
+    if (embedded != null) {
+      return embedded;
+    }
     final file = File(keyFilePath);
     if (!await file.exists()) {
       return null;

@@ -8,6 +8,7 @@ import '../domain/license_issuer.dart';
 import '../domain/signing_keys.dart';
 import '../domain/windows_build_request.dart';
 import '../services/windows_build_service.dart';
+import '../services/license_audit_service.dart';
 
 class BuildManagerPage extends StatefulWidget {
   const BuildManagerPage({super.key});
@@ -125,16 +126,25 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
               59,
               59,
             );
+      final issuedAt = DateTime.now();
 
       final token = await const LicenseIssuer().issue(
         request: LicenseIssueRequest(
           customerId: customerId,
           customerName: customerName,
           machineFingerprint: fingerprint,
-          issuedAt: DateTime.now(),
+          issuedAt: issuedAt,
           expiresAt: expiresAt,
         ),
         keys: keys,
+      );
+      await LicenseAuditService().record(
+        customerId: customerId,
+        customerName: customerName,
+        machineFingerprint: fingerprint,
+        issuedAt: issuedAt,
+        expiresAt: expiresAt,
+        version: _versionController.text.trim(),
       );
       final licenseDirectory = Directory(
         '${_keyStore.baseDirectory}${Platform.pathSeparator}outputs${Platform.pathSeparator}licenses',
