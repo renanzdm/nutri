@@ -38,14 +38,42 @@ class _ReportsPageState extends State<ReportsPage> {
 
   Future<void> _openReport(GeneratedReport report) async {
     if (!File(report.path).existsSync()) {
-      if (mounted)
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('O arquivo deste relatório não foi encontrado.')),
-        );
+      _showMessage('O arquivo deste relatório não foi encontrado.');
       return;
     }
-    if (Platform.isWindows) await Process.run('explorer.exe', [report.path]);
+
+    try {
+      final command = switch (Platform.operatingSystem) {
+        'windows' => 'explorer.exe',
+        'macos' => 'open',
+        'linux' => 'xdg-open',
+        _ => null,
+      };
+
+      if (command == null) {
+        _showMessage('Não foi possível abrir o relatório neste sistema.');
+        return;
+      }
+
+      final result = await Process.run(command, [report.path]);
+      if (result.exitCode != 0) {
+        final details = result.stderr.toString().trim();
+        _showMessage(
+          details.isEmpty
+              ? 'Não foi possível abrir o relatório.'
+              : 'Não foi possível abrir o relatório: $details',
+        );
+      }
+    } on Object catch (error) {
+      _showMessage('Não foi possível abrir o relatório: $error');
+    }
+  }
+
+  void _showMessage(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   Future<void> _removeReport(GeneratedReport report) async {
@@ -118,17 +146,17 @@ class _ReportsPageState extends State<ReportsPage> {
   Widget _content() {
     if (_loading) return const Center(child: CircularProgressIndicator());
     if (_reports.isEmpty)
-      return Center(
+      return const Center(
           child: Card(
               child: Padding(
-        padding: const EdgeInsets.all(34),
+        padding: EdgeInsets.all(34),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.description_outlined, size: 54, color: AppTheme.muted),
-          const SizedBox(height: 14),
-          const Text('Nenhum relatório gerado ainda',
+          SizedBox(height: 14),
+          Text('Nenhum relatório gerado ainda',
               style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 6),
-          const Text(
+          SizedBox(height: 6),
+          Text(
               'Gere um PDF na aba Rentabilidade para ele aparecer aqui.'),
         ]),
       )));

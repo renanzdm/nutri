@@ -29,6 +29,22 @@ class MachineFingerprint {
       }
     }
 
+    if (Platform.isLinux) {
+      for (final path in const [
+        '/etc/machine-id',
+        '/var/lib/dbus/machine-id',
+      ]) {
+        try {
+          final machineId = (await File(path).readAsString()).trim();
+          if (machineId.isNotEmpty) {
+            return fromLinuxMachineId(machineId);
+          }
+        } on FileSystemException {
+          // Tenta a próxima localização ou usa o fallback abaixo.
+        }
+      }
+    }
+
     return fromEnvironment(Platform.environment);
   }
 
@@ -44,6 +60,10 @@ class MachineFingerprint {
 
     final value = match?.group(1)?.trim();
     return value == null || value.isEmpty ? null : value;
+  }
+
+  static String fromLinuxMachineId(String machineId) {
+    return _hash('LINUX|${machineId.trim().toLowerCase()}');
   }
 
   static String fromEnvironment(Map<String, String> environment) {

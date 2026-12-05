@@ -90,7 +90,12 @@ class _NutritionPageState extends State<NutritionPage>
     super.initState();
     _nutritionController = NutritionController();
     _nutritionController.addListener(_onControllerChanged);
-    _tabController = TabController(length: 5, vsync: this);
+    final initialTab = widget.navigationTab?.value ?? 0;
+    _tabController = TabController(
+      length: 5,
+      initialIndex: initialTab >= 0 && initialTab < 5 ? initialTab : 0,
+      vsync: this,
+    );
     widget.navigationTab?.addListener(_onNavigationTabChanged);
     widget.resetRequest?.addListener(_onResetRequested);
     _formulationRepository =
