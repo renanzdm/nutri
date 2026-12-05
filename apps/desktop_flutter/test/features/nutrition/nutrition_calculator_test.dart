@@ -1,12 +1,299 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nutribovinos_desktop/features/nutrition/data/nutrition_catalog_loader.dart';
 import 'package:nutribovinos_desktop/features/nutrition/domain/editable_food.dart';
+import 'package:nutribovinos_desktop/features/nutrition/domain/mixer_batch_calculator.dart';
 import 'package:nutribovinos_desktop/features/nutrition/domain/nutrition_calculator.dart';
 import 'package:nutribovinos_desktop/features/nutrition/domain/nutrition_inputs.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   const calculator = NutritionCalculator();
+
+  test('calculates mixer participation from batch dry matter', () {
+    final result = const MixerBatchCalculator().calculate(
+      foods: const [
+        MixerBatchFoodInput(
+          foodKey: 'wet',
+          batchKg: 500,
+          dryMatterPct: 50,
+        ),
+        MixerBatchFoodInput(
+          foodKey: 'dry',
+          batchKg: 500,
+          dryMatterPct: 100,
+        ),
+      ],
+      capacityKg: 1000,
+    );
+
+    expect(result.totalBatchKg, 1000);
+    expect(result.totalDryMatterKg, 750);
+    expect(result.participationByFood['wet'], closeTo(1 / 3, 1e-12));
+    expect(result.participationByFood['dry'], closeTo(2 / 3, 1e-12));
+    expect(result.pendingKg, 0);
+    expect(result.excessKg, 0);
+    expect(result.isComplete, isTrue);
+  });
+
+  test('reports incomplete, excessive and invalid mixer batches', () {
+    final incomplete = const MixerBatchCalculator().calculate(
+      foods: const [
+        MixerBatchFoodInput(
+          foodKey: 'missingDryMatter',
+          batchKg: 300,
+          dryMatterPct: 0,
+        ),
+        MixerBatchFoodInput(
+          foodKey: 'corn',
+          batchKg: 400,
+          dryMatterPct: 90,
+        ),
+      ],
+      capacityKg: 1000,
+    );
+    final excessive = const MixerBatchCalculator().calculate(
+      foods: const [
+        MixerBatchFoodInput(
+          foodKey: 'corn',
+          batchKg: 1100,
+          dryMatterPct: 90,
+        ),
+      ],
+      capacityKg: 1000,
+    );
+
+    expect(incomplete.pendingKg, 300);
+    expect(incomplete.invalidDryMatterFoodKeys, ['missingDryMatter']);
+    expect(incomplete.participationByFood.keys, ['corn']);
+    expect(excessive.excessKg, 100);
+    expect(excessive.isOverCapacity, isTrue);
+  });
+
+  test('exposes the selected mixer batch in the nutrition snapshot', () {
+    final result = calculator.calculate(
+      _referenceInput(
+        overrides: {
+          'mixerSelectedStage': 3,
+          'mixer3CapacityKg': 1000,
+          'mixerFoodKeys': ['cornGrain', 'cornSilage'],
+          'cornGrainMixer3BatchKg': 400,
+          'cornSilageMixer3BatchKg': 600,
+        },
+      ),
+    );
+
+    final batch = result.snapshot.mixer.selectedBatch;
+    expect(result.snapshot.mixer.selectedStage, 3);
+    expect(batch, isNotNull);
+    expect(batch!.totalBatchKg, 1000);
+    expect(batch.participationByFood.keys,
+        containsAll(['cornGrain', 'cornSilage']));
+  });
+
+  test('round-trips formulation participation through an as-fed batch', () {
+    const capacityKg = 1000.0;
+    final source = _referenceInput(
+      overrides: {
+        'mixerSelectedStage': 3,
+        'mixer3CapacityKg': capacityKg,
+      },
+    );
+    final sourceSnapshot = calculator.calculate(source).snapshot;
+    final sourceSilage = sourceSnapshot.formulation.foodRows
+        .firstWhere((row) => row.foodKey == 'cornSilage')
+        .originalMatterIntakeKgPerDay!;
+    final sourceGrain = sourceSnapshot.formulation.foodRows
+        .firstWhere((row) => row.foodKey == 'cornGrain')
+        .originalMatterIntakeKgPerDay!;
+    final sourceTotal = sourceSilage + sourceGrain;
+    final batchSilage = capacityKg * sourceSilage / sourceTotal;
+    final batchGrain = capacityKg * sourceGrain / sourceTotal;
+
+    final reversed = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'mixerSelectedStage': 3,
+              'mixer3CapacityKg': capacityKg,
+              'cornSilageMixer3BatchKg': batchSilage,
+              'cornGrainMixer3BatchKg': batchGrain,
+            },
+          ),
+        )
+        .snapshot;
+
+    final silageAllocation = reversed.mixer.allocations
+        .firstWhere((row) => row.foodKey == 'cornSilage');
+    final grainAllocation = reversed.mixer.allocations
+        .firstWhere((row) => row.foodKey == 'cornGrain');
+    expect(silageAllocation.stage3DailyKg, closeTo(sourceSilage, 1e-10));
+    expect(grainAllocation.stage3DailyKg, closeTo(sourceGrain, 1e-10));
+    expect(
+      reversed.mixer.stage3.rows
+          .firstWhere((row) => row.key == 'cornSilage')
+          .batchKg,
+      closeTo(batchSilage, 1e-10),
+    );
+    expect(
+      reversed.mixer.stage3.rows
+          .firstWhere((row) => row.key == 'cornGrain')
+          .batchKg,
+      closeTo(batchGrain, 1e-10),
+    );
+    expect(reversed.mixer.stage3.batchTotalKg, closeTo(capacityKg, 1e-10));
+  });
+
+  test('gets the same formulation values when the flow starts from the mixer',
+      () {
+    const capacityKg = 1000.0;
+    final formulationFirst = calculator.calculate(
+      _referenceInput(
+        overrides: {
+          'mixerSelectedStage': 3,
+          'mixer3CapacityKg': capacityKg,
+        },
+      ),
+    );
+    final originalFormulation = formulationFirst.snapshot.formulation;
+    final originalMatterByFood = {
+      for (final row in originalFormulation.foodRows)
+        row.foodKey: row.originalMatterIntakeKgPerDay!,
+    };
+    final originalMatterTotal = originalMatterByFood.values
+        .fold<double>(0, (sum, value) => sum + value);
+    final batchByFood = {
+      for (final entry in originalMatterByFood.entries)
+        entry.key: capacityKg * entry.value / originalMatterTotal,
+    };
+    final reversedBatch = const MixerBatchCalculator().calculate(
+      foods: [
+        for (final foodKey in ['cornSilage', 'cornGrain'])
+          MixerBatchFoodInput(
+            foodKey: foodKey,
+            batchKg: batchByFood[foodKey]!,
+            dryMatterPct: foodKey == 'cornSilage' ? 35 : 88,
+          ),
+      ],
+      capacityKg: capacityKg,
+    );
+    final mixerFirstParameters = <String, Object?>{
+      ..._referenceInput().parameters,
+      'mixerSelectedStage': 3,
+      'mixer3CapacityKg': capacityKg,
+      'cornSilageMixer3BatchKg': batchByFood['cornSilage'],
+      'cornGrainMixer3BatchKg': batchByFood['cornGrain'],
+      'cornSilageDietDryMatter':
+          reversedBatch.participationByFood['cornSilage'],
+      'cornGrainDietDryMatter': reversedBatch.participationByFood['cornGrain'],
+    };
+    final mixerFirst = calculator
+        .calculate(
+          NutritionInputs(
+            breed: NutritionBreed.cruzado,
+            category: NutritionCategory.maleNotCastrated,
+            productionSystem: NutritionProductionSystem.confinement,
+            initialWeightKg: 400,
+            finalWeightKg: 500,
+            dailyGainKg: 1.5,
+            carcassYieldPct: 54,
+            boiMagroPrice: 250,
+            boiGordoPrice: 300,
+            operationalCostPerDay: 3.5,
+            parameters: mixerFirstParameters,
+          ),
+        )
+        .snapshot
+        .formulation;
+
+    void expectSame(double? actual, double? expected) {
+      if (expected == null) {
+        expect(actual, isNull);
+      } else {
+        expect(actual, closeTo(expected, 1e-10));
+      }
+    }
+
+    expectSame(mixerFirst.totalDietDryMatterPct,
+        originalFormulation.totalDietDryMatterPct);
+    expectSame(
+        mixerFirst.dietDifferencePct, originalFormulation.dietDifferencePct);
+    expectSame(
+        mixerFirst.dryMatterIntakeKg, originalFormulation.dryMatterIntakeKg);
+    expectSame(mixerFirst.originalMatterIntakeKg,
+        originalFormulation.originalMatterIntakeKg);
+    expectSame(
+        mixerFirst.costPerKgDryMatter, originalFormulation.costPerKgDryMatter);
+    expectSame(mixerFirst.costPerDay, originalFormulation.costPerDay);
+    for (final key in originalFormulation.values.keys) {
+      expectSame(mixerFirst[key], originalFormulation[key]);
+    }
+    for (final originalRow in originalFormulation.foodRows) {
+      final mixerRow = mixerFirst.foodRows
+          .firstWhere((row) => row.foodKey == originalRow.foodKey);
+      expectSame(mixerRow.dryMatterIntakeKgPerDay,
+          originalRow.dryMatterIntakeKgPerDay);
+      expectSame(mixerRow.originalMatterIntakeKgPerDay,
+          originalRow.originalMatterIntakeKgPerDay);
+      expectSame(mixerRow.costPerDay, originalRow.costPerDay);
+    }
+  });
+
+  test('uses the selected stage only for reverse batch allocation', () {
+    final mixer = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'mixerSelectedStage': 2,
+              'mixer2CapacityKg': 800,
+              'cornSilageMixer2BatchKg': 200,
+              'cornGrainMixer2BatchKg': 600,
+              'cornSilageMixer1DailyKg': 2,
+              'cornGrainMixer3DailyKg': 3,
+            },
+          ),
+        )
+        .snapshot
+        .mixer;
+
+    expect(mixer.stage1.totalDailyKg, 2);
+    expect(
+      mixer.allocations.fold<double>(
+        0,
+        (sum, allocation) => sum + allocation.stage2DailyKg,
+      ),
+      closeTo(mixer.referenceOriginalMatterKg!, 1e-10),
+    );
+    expect(
+      mixer.stage2.totalDailyKg,
+      closeTo(mixer.referenceOriginalMatterKg! + 2, 1e-10),
+    );
+    expect(
+      mixer.stage2.rows
+          .where((row) => !row.isPreviousMix)
+          .fold<double>(0, (sum, row) => sum + row.batchKg),
+      closeTo(800, 1e-10),
+    );
+  });
+
+  test('ignores invalid reverse batch values without producing NaN', () {
+    final snapshot = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'mixerSelectedStage': 3,
+              'mixer3CapacityKg': 1000,
+              'cornSilageMixer3BatchKg': -10,
+              'cornGrainMixer3BatchKg': double.nan,
+            },
+          ),
+        )
+        .snapshot;
+
+    expect(snapshot.mixer.selectedBatch, isNull);
+    for (final allocation in snapshot.mixer.allocations) {
+      expect(allocation.stage3DailyKg.isFinite, isTrue);
+    }
+  });
 
   test('calculates entrada and pbmic locally', () {
     final result = calculator.calculate(_referenceInput());

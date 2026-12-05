@@ -37,6 +37,11 @@ abstract interface class NutritionRepository {
     required Map<String, Object?> payload,
   });
 
+  Future<int> duplicate({
+    required int id,
+    required String name,
+  });
+
   Future<List<SavedFormulation>> list();
 
   Future<void> delete(int id);
@@ -116,6 +121,26 @@ class SavedFormulationRepository implements NutritionRepository {
       },
       where: 'id = ?',
       whereArgs: [id],
+    );
+  }
+
+  @override
+  Future<int> duplicate({required int id, required String name}) async {
+    final database = await _open();
+    final rows = await database.query(
+      'formulations',
+      where: 'id = ?',
+      whereArgs: [id],
+      limit: 1,
+    );
+    if (rows.isEmpty) {
+      throw StateError('Formulação não encontrada.');
+    }
+    final source = _fromRow(rows.single);
+    return save(
+      clientName: source.clientName,
+      name: name,
+      payload: Map<String, Object?>.from(source.payload),
     );
   }
 

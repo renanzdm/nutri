@@ -69,6 +69,49 @@ void main() {
     expect(foods.single.nnpEquivalentProteinGKg, '2810');
   });
 
+  test('duplicates a formulation with a new independent record', () async {
+    final directory = await Directory.systemTemp.createTemp(
+      'nutribovinos-formulations-duplicate-',
+    );
+    final repository = SavedFormulationRepository(
+      databasePath: '${directory.path}${Platform.pathSeparator}test.db',
+    );
+    addTearDown(() async {
+      await repository.close();
+      await directory.delete(recursive: true);
+    });
+
+    final originalId = await repository.save(
+      clientName: 'Cliente A',
+      name: 'Dieta original',
+      payload: {
+        'formulationFoodKeys': ['cornSilage'],
+      },
+    );
+    final copyId = await repository.duplicate(
+      id: originalId,
+      name: 'Dieta cópia',
+    );
+    final secondCopyId = await repository.duplicate(
+      id: originalId,
+      name: 'Dieta segunda copia',
+    );
+
+    final formulations = await repository.list();
+    expect(formulations, hasLength(3));
+    final copy = formulations.firstWhere((item) => item.id == copyId);
+    final secondCopy =
+        formulations.firstWhere((item) => item.id == secondCopyId);
+    expect(copy.name, 'Dieta cópia');
+    expect(copy.clientName, 'Cliente A');
+    expect(copy.payload, {
+      'formulationFoodKeys': ['cornSilage']
+    });
+    expect(copy.id, isNot(originalId));
+    expect(secondCopy.name, 'Dieta segunda copia');
+    expect(secondCopy.id, isNot(copy.id));
+  });
+
   test('upgrades the formulation database without losing saved data', () async {
     final directory = await Directory.systemTemp.createTemp(
       'nutribovinos-upgrade-',

@@ -12,6 +12,7 @@ import '../data/nutrition_catalog_loader.dart';
 import '../data/nutrition_local_store.dart';
 import '../data/saved_formulation_repository.dart';
 import '../domain/editable_food.dart';
+import '../domain/mixer_batch_calculator.dart';
 import '../domain/nutrition_inputs.dart';
 import '../domain/nutrition_snapshot.dart';
 import '../services/nutrition_pdf_report.dart';
@@ -29,12 +30,16 @@ class NutritionPage extends StatefulWidget {
     this.repository,
     this.navigationTab,
     this.resetRequest,
+    this.savedFormulationsRequest,
+    this.saveFormulationRequest,
     super.key,
   });
 
   final NutritionRepository? repository;
   final ValueNotifier<int>? navigationTab;
   final ValueNotifier<int>? resetRequest;
+  final ValueNotifier<int>? savedFormulationsRequest;
+  final ValueNotifier<int>? saveFormulationRequest;
 
   @override
   State<NutritionPage> createState() => _NutritionPageState();
@@ -55,10 +60,7 @@ class _NutritionPageState extends State<NutritionPage>
   final Set<String> _mixerFoodKeys = {};
   late final TabController _tabController;
 
-  Set<String> get _effectiveMixerFoodKeys => {
-        ..._mixerFoodKeys,
-        ..._formulationFoodKeys,
-      };
+  Set<String> get _effectiveMixerFoodKeys => {..._formulationFoodKeys};
   Widget? _foodsTabWidget;
 
   final _initialWeightController = TextEditingController(text: '400');
@@ -84,6 +86,8 @@ class _NutritionPageState extends State<NutritionPage>
   bool _exportingPdf = false;
   bool _catalogLoading = true;
   String? _catalogError;
+  int _mixerSelectedStage = 1;
+  bool _syncingFormulationAndMixer = false;
 
   @override
   void initState() {
@@ -93,6 +97,8 @@ class _NutritionPageState extends State<NutritionPage>
     _tabController = TabController(length: 5, vsync: this);
     widget.navigationTab?.addListener(_onNavigationTabChanged);
     widget.resetRequest?.addListener(_onResetRequested);
+    widget.savedFormulationsRequest?.addListener(_onSavedFormulationsRequested);
+    widget.saveFormulationRequest?.addListener(_onSaveFormulationRequested);
     _formulationRepository =
         widget.repository ?? SavedFormulationRepository.defaultRepository();
     for (final controller in [
@@ -133,7 +139,43 @@ class _NutritionPageState extends State<NutritionPage>
   }
 
   void _onResetRequested() {
-    _resetDefaults();
+    _confirmResetDefaults();
+  }
+
+  void _onSavedFormulationsRequested() {
+    unawaited(_showSavedFormulations());
+  }
+
+  void _onSaveFormulationRequested() {
+    unawaited(_saveCurrentFormulation());
+  }
+
+  Future<void> _confirmResetDefaults() async {
+    final shouldReset = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Restaurar padrões?'),
+        content: const Text(
+          'Tem certeza que deseja restaurar os padrões? '
+          'Esta ação excluirá permanentemente as informações da formulação atual, '
+          'salve as alterações.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Restaurar padrões'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldReset == true && mounted) {
+      _resetDefaults();
+    }
   }
 
   Future<void> _loadCatalog() async {
@@ -218,6 +260,9 @@ class _NutritionPageState extends State<NutritionPage>
     _controller('${food.key}Mixer1DailyKg', '');
     _controller('${food.key}Mixer2DailyKg', '');
     _controller('${food.key}Mixer3DailyKg', '');
+    _controller('${food.key}Mixer1BatchKg', '');
+    _controller('${food.key}Mixer2BatchKg', '');
+    _controller('${food.key}Mixer3BatchKg', '');
     for (final column in _customFoodColumns) {
       _controller(
         _customFoodControllerKey(food.key, column.key),
@@ -424,6 +469,9 @@ class _NutritionPageState extends State<NutritionPage>
       ..dispose();
     widget.navigationTab?.removeListener(_onNavigationTabChanged);
     widget.resetRequest?.removeListener(_onResetRequested);
+    widget.savedFormulationsRequest
+        ?.removeListener(_onSavedFormulationsRequested);
+    widget.saveFormulationRequest?.removeListener(_onSaveFormulationRequested);
     _tabController.dispose();
     _calculationDebounce?.cancel();
     _initialWeightController.dispose();
@@ -516,10 +564,22 @@ class _NutritionPageState extends State<NutritionPage>
       key,
       () => TextEditingController(text: initialValue ?? '')
         ..addListener(() {
+          if (!_syncingFormulationAndMixer && !_restoringProfile) {
+            _onParameterChanged(key);
+          }
           _scheduleCalculation();
           _scheduleProfileSave();
         }),
     );
+  }
+
+  void _onParameterChanged(String key) {
+    final isParticipation = key.endsWith('DietDryMatter');
+    final isCapacity = RegExp(r'^mixer[123]CapacityKg$').hasMatch(key);
+
+    if (isParticipation || isCapacity) {
+      _syncBatchFromFormulation();
+    }
   }
 
   void _scheduleCalculation() {
@@ -572,6 +632,134 @@ class _NutritionPageState extends State<NutritionPage>
     _nutritionController.setDietStage(isFinal);
   }
 
+  void _syncBatchFromFormulation() {
+    if (_catalogLoading || _restoringProfile || _formulationFoodKeys.isEmpty) {
+      return;
+    }
+    final capacity = _optionalDecimal(
+          _controller('mixer${_mixerSelectedStage}CapacityKg').text,
+        ) ??
+        0;
+    if (capacity <= 0) {
+      return;
+    }
+
+    final foods = _formulationFoodKeys.map(
+      (foodKey) => MixerBatchFoodInput(
+        foodKey: foodKey,
+        batchKg: 0,
+        dryMatterPct: _optionalPercent(
+              _controller('${foodKey}DryMatter').text,
+            ) ??
+            0,
+      ),
+    );
+    final participationByFood = <String, double>{};
+    for (final foodKey in _formulationFoodKeys) {
+      final participation = _optionalPercent(
+            _controller('${foodKey}DietDryMatter').text,
+          ) ??
+          0;
+      final dryMatter = _optionalPercent(
+            _controller('${foodKey}DryMatter').text,
+          ) ??
+          0;
+      if (participation > 0 && dryMatter > 0) {
+        participationByFood[foodKey] = participation / dryMatter;
+      }
+    }
+    final ratioTotal = participationByFood.values.fold<double>(
+      0,
+      (sum, value) => sum + value,
+    );
+    if (ratioTotal <= 0) {
+      _syncingFormulationAndMixer = true;
+      try {
+        for (final foodKey in _formulationFoodKeys) {
+          _controller(
+            '${foodKey}Mixer${_mixerSelectedStage}BatchKg',
+          ).text = '0';
+        }
+      } finally {
+        _syncingFormulationAndMixer = false;
+      }
+      return;
+    }
+
+    _syncingFormulationAndMixer = true;
+    try {
+      for (final food in foods) {
+        final ratio = participationByFood[food.foodKey] ?? 0;
+        final batchKg = ratioTotal > 0 ? capacity * ratio / ratioTotal : 0.0;
+        _controller(
+          '${food.foodKey}Mixer${_mixerSelectedStage}BatchKg',
+        ).text = _formatSyncNumber(batchKg);
+      }
+    } finally {
+      _syncingFormulationAndMixer = false;
+    }
+  }
+
+  void _syncFormulationFromBatch() {
+    if (_catalogLoading || _restoringProfile || _formulationFoodKeys.isEmpty) {
+      return;
+    }
+    final foods = _formulationFoodKeys.map(
+      (foodKey) {
+        return MixerBatchFoodInput(
+          foodKey: foodKey,
+          batchKg: _optionalDecimal(
+                _controller(
+                  '${foodKey}Mixer${_mixerSelectedStage}BatchKg',
+                ).text,
+              ) ??
+              0,
+          dryMatterPct: _optionalPercent(
+                _controller('${foodKey}DryMatter').text,
+              ) ??
+              0,
+        );
+      },
+    );
+    final calculation = const MixerBatchCalculator().calculate(
+      foods: foods,
+      capacityKg: _optionalDecimal(
+            _controller('mixer${_mixerSelectedStage}CapacityKg').text,
+          ) ??
+          0,
+    );
+    if (calculation.totalDryMatterKg <= 0) {
+      return;
+    }
+
+    _syncingFormulationAndMixer = true;
+    try {
+      for (final foodKey in _formulationFoodKeys) {
+        final participation = calculation.participationByFood[foodKey] ?? 0;
+        _controller('${foodKey}DietDryMatter').text =
+            _formatSyncNumber(participation * 100);
+      }
+    } finally {
+      _syncingFormulationAndMixer = false;
+    }
+  }
+
+  void _applyBatchToFormulation() {
+    _syncFormulationFromBatch();
+    _calculate(showValidationError: false);
+  }
+
+  String _formatSyncNumber(double value) {
+    if (!value.isFinite || value.abs() < 0.000001) {
+      return '0';
+    }
+    return value
+        .toStringAsFixed(4)
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '')
+        .replaceAll('.', ',');
+  }
+
   void _addFormulationFoods(Iterable<String> foodKeys) {
     setState(() {
       _formulationFoodKeys.addAll(foodKeys);
@@ -585,6 +773,9 @@ class _NutritionPageState extends State<NutritionPage>
       _formulationFoodKeys.remove(foodKey);
       _mixerFoodKeys.remove(foodKey);
     });
+    for (var stage = 1; stage <= 3; stage += 1) {
+      _controller('${foodKey}Mixer${stage}BatchKg').clear();
+    }
     _calculate(showValidationError: false);
   }
 
@@ -598,11 +789,6 @@ class _NutritionPageState extends State<NutritionPage>
             : const <String>[],
       )
       ..addAll(_formulationFoodKeys);
-  }
-
-  void _addMixerFoods(Iterable<String> foodKeys) {
-    setState(() => _mixerFoodKeys.addAll(foodKeys));
-    _calculate(showValidationError: false);
   }
 
   Future<void> _saveCurrentFormulation() async {
@@ -803,25 +989,57 @@ class _NutritionPageState extends State<NutritionPage>
                                       ),
                                       onTap: () => Navigator.of(dialogContext)
                                           .pop(formulation),
-                                      trailing: IconButton(
-                                        tooltip: 'Excluir ${formulation.name}',
-                                        icon: const Icon(Icons.delete_outline),
-                                        onPressed: () async {
-                                          final confirmed =
-                                              await _confirmDeleteFormulation(
-                                            dialogContext,
-                                            formulation.name,
-                                          );
-                                          if (!confirmed) return;
-                                          await _formulationRepository
-                                              .delete(formulation.id);
-                                          formulations =
+                                      trailing: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          IconButton(
+                                            tooltip:
+                                                'Duplicar ${formulation.name}',
+                                            icon: const Icon(
+                                              Icons.content_copy_outlined,
+                                            ),
+                                            onPressed: () async {
+                                              final name =
+                                                  await _duplicateNameDialog(
+                                                dialogContext,
+                                                formulation.name,
+                                              );
+                                              if (name == null) return;
                                               await _formulationRepository
-                                                  .list();
-                                          if (dialogContext.mounted) {
-                                            setDialogState(() {});
-                                          }
-                                        },
+                                                  .duplicate(
+                                                id: formulation.id,
+                                                name: name,
+                                              );
+                                              if (dialogContext.mounted) {
+                                                Navigator.of(dialogContext)
+                                                    .pop();
+                                              }
+                                            },
+                                          ),
+                                          IconButton(
+                                            tooltip:
+                                                'Excluir ${formulation.name}',
+                                            icon: const Icon(
+                                              Icons.delete_outline,
+                                            ),
+                                            onPressed: () async {
+                                              final confirmed =
+                                                  await _confirmDeleteFormulation(
+                                                dialogContext,
+                                                formulation.name,
+                                              );
+                                              if (!confirmed) return;
+                                              await _formulationRepository
+                                                  .delete(formulation.id);
+                                              formulations =
+                                                  await _formulationRepository
+                                                      .list();
+                                              if (dialogContext.mounted) {
+                                                setDialogState(() {});
+                                              }
+                                            },
+                                          ),
+                                        ],
                                       ),
                                     );
                                   }).toList(growable: false),
@@ -848,6 +1066,38 @@ class _NutritionPageState extends State<NutritionPage>
       _feedbackMessage = 'Formulação "${selected.name}" carregada.';
       _feedbackIsError = false;
     });
+  }
+
+  Future<String?> _duplicateNameDialog(
+    BuildContext context,
+    String originalName,
+  ) async {
+    final controller = TextEditingController(text: '$originalName (cópia)');
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Duplicar formulação'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(labelText: 'Nome da cópia'),
+          onSubmitted: (value) => Navigator.of(dialogContext).pop(value),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(controller.text),
+            child: const Text('Duplicar'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    final trimmedName = name?.trim();
+    return trimmedName == null || trimmedName.isEmpty ? null : trimmedName;
   }
 
   Future<bool> _confirmDeleteFormulation(
@@ -884,6 +1134,8 @@ class _NutritionPageState extends State<NutritionPage>
         },
         'formulationFoodKeys': _formulationFoodKeys.toList(growable: false),
         'mixerFoodKeys': _effectiveMixerFoodKeys.toList(growable: false),
+        'legacyMixerFoodKeys': _mixerFoodKeys.toList(growable: false),
+        'mixerSelectedStage': _mixerSelectedStage,
       };
 
   void _applyFormulationProfile(Map<String, Object?> profile) {
@@ -896,6 +1148,7 @@ class _NutritionPageState extends State<NutritionPage>
     if (parameters is Map<String, dynamic>) {
       _applyParameters(parameters);
     }
+    _applyMixerSelectedStage(profile['mixerSelectedStage']);
     _formulationFoodKeys.clear();
     if (formulationFoodKeys is List) {
       final catalogKeys = _editableFoods.map((food) => food.key).toSet();
@@ -903,7 +1156,16 @@ class _NutritionPageState extends State<NutritionPage>
         formulationFoodKeys.whereType<String>().where(catalogKeys.contains),
       );
     }
-    _setMixerFoodKeys(profile['mixerFoodKeys']);
+    _setMixerFoodKeys(
+      profile['legacyMixerFoodKeys'] ?? profile['mixerFoodKeys'],
+    );
+    if (!_hasBatchValues(_mixerSelectedStage)) {
+      _syncBatchFromFormulation();
+    }
+  }
+
+  void _applyMixerSelectedStage(Object? value) {
+    _mixerSelectedStage = 1;
   }
 
   String _formatSavedDate(DateTime value) {
@@ -1016,6 +1278,7 @@ class _NutritionPageState extends State<NutritionPage>
       'parameters': _buildParameters(),
       'formulationFoodKeys': _formulationFoodKeys.toList(growable: false),
       'mixerFoodKeys': _effectiveMixerFoodKeys.toList(growable: false),
+      'mixerSelectedStage': _mixerSelectedStage,
       'customFoodColumns':
           _customFoodColumns.map((column) => column.toJson()).toList(),
       'customFoodValues': _buildCustomFoodValues(),
@@ -1053,6 +1316,12 @@ class _NutritionPageState extends State<NutritionPage>
     if (parameters is Map<String, dynamic>) {
       _applyParameters(parameters);
     }
+    _applyMixerSelectedStage(
+      profile['mixerSelectedStage'] ??
+          (parameters is Map<String, dynamic>
+              ? parameters['mixerSelectedStage']
+              : null),
+    );
 
     _formulationFoodKeys.clear();
     if (formulationFoodKeys is List) {
@@ -1069,8 +1338,13 @@ class _NutritionPageState extends State<NutritionPage>
         }
       }
     }
-    _setMixerFoodKeys(mixerFoodKeys);
+    _setMixerFoodKeys(
+      profile['legacyMixerFoodKeys'] ?? mixerFoodKeys,
+    );
     _restoringProfile = false;
+    if (!_hasBatchValues(_mixerSelectedStage)) {
+      _syncBatchFromFormulation();
+    }
 
     if (!mounted) {
       return;
@@ -1082,6 +1356,15 @@ class _NutritionPageState extends State<NutritionPage>
           ? 'Nenhuma configuração local encontrada.'
           : 'Configuração local carregada.';
       _feedbackIsError = profile.isEmpty;
+    });
+  }
+
+  bool _hasBatchValues(int stage) {
+    return _formulationFoodKeys.any((foodKey) {
+      final value = _optionalDecimal(
+        _controller('${foodKey}Mixer${stage}BatchKg').text,
+      );
+      return value != null && value > 0;
     });
   }
 
@@ -1103,6 +1386,7 @@ class _NutritionPageState extends State<NutritionPage>
     _controller('mixer1CapacityKg').text = '800';
     _controller('mixer2CapacityKg').text = '1000';
     _controller('mixer3CapacityKg').text = '1000';
+    _mixerSelectedStage = 1;
     _formulationFoodKeys.clear();
     _mixerFoodKeys.clear();
     for (final food in _editableFoods) {
@@ -1138,6 +1422,9 @@ class _NutritionPageState extends State<NutritionPage>
       _controller('${food.key}Mixer1DailyKg').text = '';
       _controller('${food.key}Mixer2DailyKg').text = '';
       _controller('${food.key}Mixer3DailyKg').text = '';
+      _controller('${food.key}Mixer1BatchKg').text = '';
+      _controller('${food.key}Mixer2BatchKg').text = '';
+      _controller('${food.key}Mixer3BatchKg').text = '';
       for (final column in _customFoodColumns) {
         _controller(_customFoodControllerKey(food.key, column.key)).text =
             food.customValues[column.key] ?? '';
@@ -1205,7 +1492,9 @@ class _NutritionPageState extends State<NutritionPage>
           _optionalDecimal(_controller('mixer2CapacityKg').text) ?? 0,
       'mixer3CapacityKg':
           _optionalDecimal(_controller('mixer3CapacityKg').text) ?? 0,
+      'mixerSelectedStage': _mixerSelectedStage,
       'mixerFoodKeys': _effectiveMixerFoodKeys.toList(growable: false),
+      'legacyMixerFoodKeys': _mixerFoodKeys.toList(growable: false),
       'customFoodValues': _buildCustomFoodValues(),
     };
 
@@ -1232,6 +1521,9 @@ class _NutritionPageState extends State<NutritionPage>
       for (var stage = 1; stage <= 3; stage += 1) {
         parameters['${food.key}Mixer${stage}DailyKg'] = _optionalDecimal(
                 _controller('${food.key}Mixer${stage}DailyKg').text) ??
+            0;
+        parameters['${food.key}Mixer${stage}BatchKg'] = _optionalDecimal(
+                _controller('${food.key}Mixer${stage}BatchKg').text) ??
             0;
       }
     }
@@ -1294,7 +1586,9 @@ class _NutritionPageState extends State<NutritionPage>
 
   void _applyParameters(Map<String, dynamic> parameters) {
     for (final entry in parameters.entries) {
-      if (entry.key == 'mixerFoodKeys' || entry.key == 'foodKeys') {
+      if (entry.key == 'mixerFoodKeys' ||
+          entry.key == 'legacyMixerFoodKeys' ||
+          entry.key == 'foodKeys') {
         continue;
       }
       final value = entry.value is num && _isPercentParameter(entry.key)

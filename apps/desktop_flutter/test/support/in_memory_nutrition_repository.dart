@@ -66,4 +66,17 @@ class InMemoryNutritionRepository implements NutritionRepository {
       payload: payload,
     );
   }
+
+  @override
+  Future<int> duplicate({required int id, required String name}) async {
+    final source = _formulations.firstWhere(
+      (formulation) => formulation.id == id,
+      orElse: () => throw StateError('Formulação não encontrada.'),
+    );
+    return save(
+      clientName: source.clientName,
+      name: name,
+      payload: Map<String, Object?>.from(source.payload),
+    );
+  }
 }

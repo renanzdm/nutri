@@ -32,6 +32,20 @@ void main() {
     expect(find.text('Salvar'), findsNothing);
     expect(find.text('Restaurar padrões'), findsOneWidget);
     expect(find.text('Mercado e custo'), findsOneWidget);
+    await tester.tap(find.text('Restaurar padrões'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Tem certeza que deseja restaurar os padrões? '
+        'Esta ação excluirá permanentemente as informações da formulação atual, '
+        'salve as alterações.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tem certeza que deseja restaurar os padrões?'),
+        findsNothing);
     Future<void> navigateTo(String label) async {
       await tester.tap(find.text(label).last);
       await tester.pumpAndSettle();
@@ -114,6 +128,24 @@ void main() {
     expect(find.text('Matéria seca %'), findsOneWidget);
     expect(find.text('Detalhe por alimento'), findsNothing);
     expect(find.byTooltip('Remover Silagem de Milho'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            widget.data != null &&
+            RegExp(r'^R\$\s').hasMatch(widget.data!),
+      ),
+      findsWidgets,
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Text &&
+            widget.data != null &&
+            RegExp(r'\d,\d{2,3}\sR\$').hasMatch(widget.data!),
+      ),
+      findsNothing,
+    );
 
     await navigateTo('Misturador');
     expect(find.text('MISTURADOR 1'), findsOneWidget);
@@ -123,18 +155,7 @@ void main() {
     expect(find.text('IMO (kg/dia) - Média'), findsNWidgets(4));
     expect(find.text('Tipo'), findsOneWidget);
     expect(find.text('TOTAL'), findsNWidgets(4));
-    expect(find.text('Adicionar alimentos'), findsOneWidget);
-
-    await tester.tap(find.text('Adicionar alimentos'));
-    await tester.pumpAndSettle();
-    expect(find.text('Adicionar alimentos ao misturador'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).last, 'Milho Grão');
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Milho Grão').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Adicionar (1)'));
-    await tester.pumpAndSettle();
-    expect(find.text('Milho Grão'), findsNWidgets(4));
+    expect(find.textContaining('Etapa'), findsOneWidget);
 
     await navigateTo('Rentabilidade');
     expect(find.text('Desempenho do lote'), findsOneWidget);
