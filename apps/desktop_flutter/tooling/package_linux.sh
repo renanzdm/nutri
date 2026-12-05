@@ -60,6 +60,8 @@ if command -v appimagetool >/dev/null 2>&1; then
   cp "${APP_DIR}/assets/branding/boi888_app_icon.png" \
     "${APP_IMAGE_DIR}/com.nutribovinos.desktop.png"
   cp "${DESKTOP_DIR}/com.nutribovinos.desktop" \
+    "${APP_IMAGE_DIR}/com.nutribovinos.desktop"
+  cp "${DESKTOP_DIR}/com.nutribovinos.desktop" \
     "${APP_IMAGE_DIR}/usr/share/applications/com.nutribovinos.desktop"
   printf '%s\n' \
     '#!/usr/bin/env bash' \
