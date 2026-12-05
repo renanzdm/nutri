@@ -19,10 +19,22 @@ STAGING_DIR="$(mktemp -d)"
 APP_DIR_STAGE="${STAGING_DIR}/usr/lib/nutribovinos"
 ICON_DIR="${STAGING_DIR}/usr/share/icons/hicolor/512x512/apps"
 DESKTOP_DIR="${STAGING_DIR}/usr/share/applications"
-mkdir -p "${APP_DIR_STAGE}" "${ICON_DIR}" "${DESKTOP_DIR}"
+DEBIAN_DIR="${STAGING_DIR}/DEBIAN"
+mkdir -p "${APP_DIR_STAGE}" "${ICON_DIR}" "${DESKTOP_DIR}" "${DEBIAN_DIR}"
 cp -a "${BUNDLE_DIR}/." "${APP_DIR_STAGE}/"
 cp "${APP_DIR}/assets/branding/boi888_app_icon.png" \
   "${ICON_DIR}/com.nutribovinos.desktop.png"
+
+cat > "${DEBIAN_DIR}/control" <<EOF
+Package: nutribovinos
+Version: ${VERSION}
+Section: science
+Priority: optional
+Architecture: amd64
+Maintainer: NutriBovinos
+Description: Nutrição de precisão para bovinos
+ Aplicativo desktop para cálculo e formulação nutricional de bovinos.
+EOF
 
 printf '%s\n' \
   '[Desktop Entry]' \
