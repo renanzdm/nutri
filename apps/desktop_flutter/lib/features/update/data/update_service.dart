@@ -1,0 +1,137 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+
+import '../domain/app_update.dart';
+
+class UpdateService {
+  UpdateService({
+    required this.currentVersion,
+    required this.manifestUrl,
+    HttpClient? httpClient,
+  }) : _httpClient = httpClient ?? HttpClient();
+
+  final String currentVersion;
+  final Uri manifestUrl;
+  final HttpClient _httpClient;
+
+  Future<AppUpdate?> checkForUpdate() async {
+    _validateHttps(manifestUrl);
+    final request = await _httpClient.getUrl(manifestUrl);
+    request.headers.set(HttpHeaders.acceptHeader, 'application/json');
+    final response = await request.close();
+    if (response.statusCode != HttpStatus.ok) {
+      throw HttpException(
+        'Servidor de atualizações respondeu com HTTP ${response.statusCode}.',
+        uri: manifestUrl,
+      );
+    }
+
+    final payload = jsonDecode(await response.transform(utf8.decoder).join());
+    if (payload is! Map<String, dynamic>) {
+      throw const FormatException('Manifesto de atualização inválido.');
+    }
+
+    final version = _requiredString(payload, 'version');
+    if (_compareVersions(version, currentVersion) <= 0) return null;
+
+    final platformPayload = payload[Platform.isWindows ? 'windows' : 'linux'];
+    if (platformPayload is! Map<String, dynamic>) {
+      throw const FormatException(
+        'O manifesto não possui pacote para esta plataforma.',
+      );
+    }
+    final downloadUrl = Uri.tryParse(_requiredString(platformPayload, 'url'));
+    if (downloadUrl == null) {
+      throw const FormatException('URL do pacote de atualização inválida.');
+    }
+    _validateHttps(downloadUrl);
+
+    final sha256 = _requiredString(platformPayload, 'sha256').toLowerCase();
+    if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(sha256)) {
+      throw const FormatException('SHA-256 do pacote de atualização inválido.');
+    }
+
+    return AppUpdate(
+      version: version,
+      downloadUrl: downloadUrl,
+      sha256: sha256,
+      notes: payload['notes'] as String? ?? '',
+      publishedAt: DateTime.tryParse(payload['publishedAt'] as String? ?? ''),
+    );
+  }
+
+  Future<File> downloadAndVerify(AppUpdate update) async {
+    _validateHttps(update.downloadUrl);
+    final request = await _httpClient.getUrl(update.downloadUrl);
+    final response = await request.close();
+    if (response.statusCode != HttpStatus.ok) {
+      throw HttpException(
+        'Download da atualização falhou com HTTP ${response.statusCode}.',
+        uri: update.downloadUrl,
+      );
+    }
+
+    final remoteName = update.downloadUrl.pathSegments.isEmpty
+        ? 'package'
+        : update.downloadUrl.pathSegments.last;
+    final extension = remoteName.contains('.')
+        ? '.${remoteName.split('.').last.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')}'
+        : '';
+    final file = File(
+      '${Directory.systemTemp.path}${Platform.pathSeparator}'
+      'nutribovinos-update-${update.version.replaceAll('.', '_')}$extension',
+    );
+    final sink = file.openWrite();
+    await response.pipe(sink);
+    final digest = await sha256.bind(file.openRead()).first;
+    if (digest.toString().toLowerCase() != update.sha256) {
+      await file.delete();
+      throw const FormatException(
+        'A atualização foi baixada, mas a assinatura SHA-256 não confere.',
+      );
+    }
+    return file;
+  }
+
+  void dispose() => _httpClient.close(force: true);
+
+  static String _requiredString(Map<String, dynamic> map, String key) {
+    final value = map[key];
+    if (value is! String || value.trim().isEmpty) {
+      throw FormatException('Campo obrigatório ausente no manifesto: $key.');
+    }
+    return value.trim();
+  }
+
+  static void _validateHttps(Uri uri) {
+    if (uri.scheme != 'https' || uri.host.isEmpty) {
+      throw const FormatException(
+        'As atualizações precisam ser servidas por uma URL HTTPS.',
+      );
+    }
+  }
+
+  static int _compareVersions(String left, String right) {
+    final leftParts = _versionParts(left);
+    final rightParts = _versionParts(right);
+    for (var index = 0; index < 3; index++) {
+      final comparison = leftParts[index].compareTo(rightParts[index]);
+      if (comparison != 0) return comparison;
+    }
+    return 0;
+  }
+
+  static List<int> _versionParts(String version) {
+    final match = RegExp(r'^(\d+)\.(\d+)\.(\d+)').firstMatch(version.trim());
+    if (match == null) {
+      throw FormatException('Versão inválida: $version.');
+    }
+    return [
+      int.parse(match.group(1)!),
+      int.parse(match.group(2)!),
+      int.parse(match.group(3)!),
+    ];
+  }
+}

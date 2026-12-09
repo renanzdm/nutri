@@ -6,6 +6,7 @@ class WindowsBuildRequest {
     required this.versionName,
     required this.buildNumber,
     required this.publicKeyBase64,
+    this.releaseNotes = '',
   });
 
   final String repositoryUrl;
@@ -14,6 +15,7 @@ class WindowsBuildRequest {
   final String versionName;
   final String buildNumber;
   final String publicKeyBase64;
+  final String releaseNotes;
 }
 
 class WindowsBuildResult {

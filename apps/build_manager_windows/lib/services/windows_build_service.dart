@@ -59,6 +59,8 @@ class WindowsBuildService {
         '--build-name=$versionName',
         '--build-number=$buildNumber',
         '--dart-define=APP_ENV=production',
+        '--dart-define=APP_VERSION=$versionName',
+        '--dart-define=UPDATE_MANIFEST_URL=${_updateManifestUrl(request.repositoryUrl)}',
         '--dart-define=LICENSE_PUBLIC_KEY=${request.publicKeyBase64}',
       ],
       workingDirectory: projectDirectory,
@@ -109,6 +111,16 @@ class WindowsBuildService {
     }
   }
 
+  String _updateManifestUrl(String repositoryUrl) {
+    final uri = Uri.tryParse(repositoryUrl.trim());
+    if (uri == null || uri.pathSegments.length < 2) {
+      throw const FormatException('Repositorio GitHub invalido.');
+    }
+    final owner = uri.pathSegments[0];
+    final repository = uri.pathSegments[1].replaceFirst(RegExp(r'\.git$'), '');
+    return 'https://github.com/$owner/$repository/releases/latest/download/latest.json';
+  }
+
   Future<void> _synchronizeRepository(WindowsBuildRequest request) async {
     final repository = Directory(repositoryDirectory);
     final gitDirectory = Directory(
@@ -140,7 +152,12 @@ class WindowsBuildService {
     );
     await _run(
       'git',
-      ['fetch', '--prune', 'origin', request.branch.trim()],
+      [
+        'fetch',
+        '--prune',
+        'origin',
+        '+refs/heads/${request.branch.trim()}:refs/remotes/origin/${request.branch.trim()}',
+      ],
       workingDirectory: repositoryDirectory,
     );
     _log(

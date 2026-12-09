@@ -12,6 +12,7 @@ class AppShell extends StatelessWidget {
     this.onReset,
     this.onShowSavedFormulations,
     this.onSaveFormulation,
+    this.onCheckForUpdates,
     super.key,
   });
 
@@ -22,6 +23,7 @@ class AppShell extends StatelessWidget {
   final VoidCallback? onReset;
   final VoidCallback? onShowSavedFormulations;
   final VoidCallback? onSaveFormulation;
+  final VoidCallback? onCheckForUpdates;
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +36,7 @@ class AppShell extends StatelessWidget {
             onReset: onReset,
             onShowSavedFormulations: onShowSavedFormulations,
             onSaveFormulation: onSaveFormulation,
+            onCheckForUpdates: onCheckForUpdates,
             onDestinationSelected: (index) {
               if (moduleNavigation) {
                 onModuleSelected?.call(index);
@@ -69,6 +72,7 @@ class _ShellNavigation extends StatelessWidget {
     this.onReset,
     this.onShowSavedFormulations,
     this.onSaveFormulation,
+    this.onCheckForUpdates,
   });
 
   final int selectedIndex;
@@ -77,6 +81,7 @@ class _ShellNavigation extends StatelessWidget {
   final VoidCallback? onReset;
   final VoidCallback? onShowSavedFormulations;
   final VoidCallback? onSaveFormulation;
+  final VoidCallback? onCheckForUpdates;
 
   @override
   Widget build(BuildContext context) {
@@ -181,6 +186,7 @@ class _ShellNavigation extends StatelessWidget {
                       selectedIndex == 5 ? null : onShowSavedFormulations,
                   onSaveFormulation:
                       selectedIndex == 5 ? null : onSaveFormulation,
+                  onCheckForUpdates: onCheckForUpdates,
                 ),
               ),
               TextButton.icon(
@@ -204,6 +210,7 @@ class _ShellDestinationList extends StatelessWidget {
     required this.destinations,
     this.onShowSavedFormulations,
     this.onSaveFormulation,
+    this.onCheckForUpdates,
   });
 
   final int selectedIndex;
@@ -211,17 +218,26 @@ class _ShellDestinationList extends StatelessWidget {
   final List<NavigationRailDestination> destinations;
   final VoidCallback? onShowSavedFormulations;
   final VoidCallback? onSaveFormulation;
+  final VoidCallback? onCheckForUpdates;
 
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
       padding: const EdgeInsets.only(top: 8),
       itemCount:
-          destinations.length + (onShowSavedFormulations == null ? 0 : 2),
+          destinations.length + (onShowSavedFormulations == null ? 0 : 2) + 1,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         if (index >= destinations.length) {
           final actionIndex = index - destinations.length;
+          final savedActionsCount = onShowSavedFormulations == null ? 0 : 2;
+          if (actionIndex >= savedActionsCount) {
+            return _ShellActionItem(
+              icon: Icons.system_update_alt_outlined,
+              label: 'Verificar atualizações',
+              onPressed: onCheckForUpdates ?? () {},
+            );
+          }
           return _ShellActionItem(
             icon: actionIndex == 0
                 ? Icons.folder_open_outlined
