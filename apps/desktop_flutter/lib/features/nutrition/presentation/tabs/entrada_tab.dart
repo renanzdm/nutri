@@ -14,7 +14,9 @@ extension _EntradaTabBuilder on _NutritionPageState {
             runSpacing: 16,
             children: [
               _EntradaGroup(
-                icon: FontAwesomeIcons.cow,
+                icon: const FaIcon(
+                  FontAwesomeIcons.cow,
+                ),
                 title: 'Animal',
                 description: 'Defina o perfil básico do lote e o sistema de produção.',
                 child: Wrap(
@@ -85,7 +87,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
                 ),
               ),
               _EntradaGroup(
-                icon: Icons.pie_chart_outline,
+                icon: const Icon(Icons.pie_chart_outline),
                 title: 'Peso e ganho',
                 description: 'Metas biológicas da dieta para o período de engorda.',
                 child: Wrap(
@@ -112,7 +114,7 @@ extension _EntradaTabBuilder on _NutritionPageState {
                 ),
               ),
               _EntradaGroup(
-                icon: Icons.attach_money_outlined,
+                icon: const Icon(Icons.attach_money_outlined),
                 title: 'Mercado e custo',
                 description: 'Premissas economicas para calcular margem e resultado.',
                 child: Wrap(
@@ -168,7 +170,7 @@ class _DropdownField<T> extends StatelessWidget {
     return SizedBox(
       width: width,
       child: DropdownButtonFormField<T>(
-        value: value,
+        initialValue: value,
         isExpanded: true,
         decoration: InputDecoration(labelText: label),
         items: values
@@ -200,7 +202,7 @@ class _EntradaGroup extends StatelessWidget {
     required this.child,
   });
 
-  final IconData icon;
+  final Widget icon;
   final String title;
   final String description;
   final Widget child;
@@ -227,11 +229,18 @@ class _EntradaGroup extends StatelessWidget {
                   Container(
                     height: 38,
                     width: 38,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       color: AppTheme.soilSoft,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(icon, color: AppTheme.background, size: 20),
+                    child: IconTheme(
+                      data: const IconThemeData(
+                        color: AppTheme.background,
+                        size: 20,
+                      ),
+                      child: icon,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(

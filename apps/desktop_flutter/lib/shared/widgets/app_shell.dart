@@ -182,10 +182,8 @@ class _ShellNavigation extends StatelessWidget {
                   selectedIndex: selectedIndex,
                   onDestinationSelected: onDestinationSelected,
                   destinations: destinations,
-                  onShowSavedFormulations:
-                      selectedIndex == 5 ? null : onShowSavedFormulations,
-                  onSaveFormulation:
-                      selectedIndex == 5 ? null : onSaveFormulation,
+                  onShowSavedFormulations: selectedIndex == 5 ? null : onShowSavedFormulations,
+                  onSaveFormulation: selectedIndex == 5 ? null : onSaveFormulation,
                   onCheckForUpdates: onCheckForUpdates,
                 ),
               ),
@@ -224,8 +222,7 @@ class _ShellDestinationList extends StatelessWidget {
   Widget build(BuildContext context) {
     return ListView.separated(
       padding: const EdgeInsets.only(top: 8),
-      itemCount:
-          destinations.length + (onShowSavedFormulations == null ? 0 : 2) + 1,
+      itemCount: destinations.length + (onShowSavedFormulations == null ? 0 : 2) + 1,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         if (index >= destinations.length) {
@@ -233,20 +230,15 @@ class _ShellDestinationList extends StatelessWidget {
           final savedActionsCount = onShowSavedFormulations == null ? 0 : 2;
           if (actionIndex >= savedActionsCount) {
             return _ShellActionItem(
-              icon: Icons.system_update_alt_outlined,
+              icon: Icons.update,
               label: 'Verificar atualizações',
               onPressed: onCheckForUpdates ?? () {},
             );
           }
           return _ShellActionItem(
-            icon: actionIndex == 0
-                ? Icons.folder_open_outlined
-                : Icons.save_outlined,
-            label:
-                actionIndex == 0 ? 'Formulações salvas' : 'Salvar formulação',
-            onPressed: actionIndex == 0
-                ? onShowSavedFormulations!
-                : onSaveFormulation!,
+            icon: actionIndex == 0 ? Icons.folder_open_outlined : Icons.save_outlined,
+            label: actionIndex == 0 ? 'Formulações salvas' : 'Salvar formulação',
+            onPressed: actionIndex == 0 ? onShowSavedFormulations! : onSaveFormulation!,
           );
         }
         final destination = destinations[index];
@@ -255,9 +247,7 @@ class _ShellDestinationList extends StatelessWidget {
         return Semantics(
           button: true,
           selected: selected,
-          label: destination.label is Text
-              ? (destination.label as Text).data
-              : null,
+          label: destination.label is Text ? (destination.label as Text).data : null,
           child: SizedBox(
             height: 52,
             child: Stack(
@@ -291,26 +281,18 @@ class _ShellDestinationList extends StatelessWidget {
                             children: [
                               IconTheme(
                                 data: IconThemeData(
-                                  color: selected
-                                      ? AppTheme.foreground
-                                      : Colors.white70,
+                                  color: selected ? AppTheme.foreground : Colors.white70,
                                   size: 24,
                                 ),
-                                child: selected
-                                    ? destination.selectedIcon
-                                    : destination.icon,
+                                child: selected ? destination.selectedIcon : destination.icon,
                               ),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: DefaultTextStyle.merge(
                                   style: TextStyle(
                                     fontSize: 20.0,
-                                    color: selected
-                                        ? AppTheme.foreground
-                                        : Colors.white70,
-                                    fontWeight: selected
-                                        ? FontWeight.w700
-                                        : FontWeight.w400,
+                                    color: selected ? AppTheme.foreground : Colors.white70,
+                                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
                                   ),
                                   child: destination.label,
                                 ),
@@ -344,32 +326,49 @@ class _ShellActionItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(14),
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
-            child: Row(
-              children: [
-                Icon(icon, color: Colors.white70, size: 24),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      color: Colors.white70,
+    return Semantics(
+      button: true,
+      label: label,
+      child: SizedBox(
+        height: 52,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 10,
+              right: 0,
+              child: Material(
+                color: Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  onTap: onPressed,
+                  borderRadius: BorderRadius.circular(14),
+                  child: SizedBox(
+                    height: 52,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Row(
+                        children: [
+                          Icon(icon, color: Colors.white70, size: 24),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Text(
+                              label,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 20,
+                                color: Colors.white70,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       ),
     );
