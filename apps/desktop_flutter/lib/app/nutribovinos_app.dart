@@ -33,6 +33,7 @@ class _NutribovinosAppState extends State<NutribovinosApp> {
   late final ValueNotifier<double?> _updateDownloadProgress;
   late final AutoUpdateCoordinator _autoUpdate;
   final _nutritionActions = NutritionPageActions();
+  final _navigatorKey = GlobalKey<NavigatorState>();
 
   @override
   void initState() {
@@ -59,6 +60,7 @@ class _NutribovinosAppState extends State<NutribovinosApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Boi 888',
+      navigatorKey: _navigatorKey,
       debugShowCheckedModeBanner: kDebugMode,
       theme: AppTheme.light(),
       initialRoute: AppRoute.nutrition.path,
@@ -106,9 +108,10 @@ class _NutribovinosAppState extends State<NutribovinosApp> {
 
   Future<bool> _confirmInstall(AppUpdate update, File file) async {
     _updateDownloadProgress.value = null;
-    if (!mounted) return false;
+    final navigatorContext = _navigatorKey.currentState?.overlay?.context;
+    if (!mounted || navigatorContext == null) return false;
     final confirmed = await showDialog<bool>(
-      context: context,
+      context: navigatorContext,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
         title: Text('Instalar atualização ${update.version}?'),
