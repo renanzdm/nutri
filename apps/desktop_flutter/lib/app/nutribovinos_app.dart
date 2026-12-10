@@ -209,7 +209,10 @@ class _NutribovinosAppState extends State<NutribovinosApp> {
       final file = await service.downloadAndVerify(update);
       if (!context.mounted) return;
       if (await _confirmInstall(update, file)) {
-        await service.launchDownloadedPackage(file);
+        await service.launchDownloadedPackage(
+          file,
+          packageFormat: update.packageFormat,
+        );
         exit(0);
       }
     } catch (error) {

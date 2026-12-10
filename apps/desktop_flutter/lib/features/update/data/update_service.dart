@@ -50,6 +50,11 @@ class UpdateService {
     }
     _validateHttps(downloadUrl);
 
+    final packageFormat = _packageFormat(
+      platformPayload['format'],
+      downloadUrl,
+    );
+
     final sha256 = _requiredString(platformPayload, 'sha256').toLowerCase();
     if (!RegExp(r'^[a-f0-9]{64}$').hasMatch(sha256)) {
       throw const FormatException('SHA-256 do pacote de atualização inválido.');
@@ -59,6 +64,7 @@ class UpdateService {
       version: version,
       downloadUrl: downloadUrl,
       sha256: sha256,
+      packageFormat: packageFormat,
       notes: payload['notes'] as String? ?? '',
       publishedAt: DateTime.tryParse(payload['publishedAt'] as String? ?? ''),
     );
@@ -112,12 +118,33 @@ class UpdateService {
     return file;
   }
 
-  Future<void> launchDownloadedPackage(File file) async {
+  Future<void> launchDownloadedPackage(
+    File file, {
+    required String packageFormat,
+  }) async {
     if (!await file.exists()) {
       throw StateError('Pacote de atualização não encontrado: ${file.path}.');
     }
     if (Platform.isWindows) {
       await Process.start(file.path, [], mode: ProcessStartMode.detached);
+      return;
+    }
+    if (packageFormat == 'deb') {
+      try {
+        await Process.start(
+          'pkexec',
+          ['apt', 'install', '-y', file.path],
+          mode: ProcessStartMode.detached,
+        );
+      } on ProcessException {
+        // Algumas distribuições não possuem pkexec; nesse caso, abre o
+        // instalador gráfico padrão do sistema.
+        await Process.start(
+          'xdg-open',
+          [file.path],
+          mode: ProcessStartMode.detached,
+        );
+      }
       return;
     }
     await Process.run('chmod', ['+x', file.path]);
@@ -154,6 +181,19 @@ class UpdateService {
         'As atualizações precisam ser servidas por uma URL HTTPS.',
       );
     }
+  }
+
+  static String _packageFormat(Object? declaredFormat, Uri url) {
+    final format =
+        declaredFormat is String ? declaredFormat.trim().toLowerCase() : null;
+    if (format == 'deb' || format == 'appimage' || format == 'exe') {
+      return format!;
+    }
+    final fileName =
+        url.pathSegments.isEmpty ? '' : url.pathSegments.last.toLowerCase();
+    if (fileName.endsWith('.deb')) return 'deb';
+    if (fileName.endsWith('.exe')) return 'exe';
+    return 'appimage';
   }
 
   static int _compareVersions(String left, String right) {

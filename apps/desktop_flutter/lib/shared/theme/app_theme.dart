@@ -33,6 +33,17 @@ class AppTheme {
         surface: card,
       ),
       useMaterial3: true,
+      splashFactory: NoSplash.splashFactory,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _NoAnimationPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: _NoAnimationPageTransitionsBuilder(),
+          TargetPlatform.iOS: _NoAnimationPageTransitionsBuilder(),
+          TargetPlatform.linux: _NoAnimationPageTransitionsBuilder(),
+          TargetPlatform.macOS: _NoAnimationPageTransitionsBuilder(),
+          TargetPlatform.windows: _NoAnimationPageTransitionsBuilder(),
+        },
+      ),
       scaffoldBackgroundColor: background,
       fontFamily: 'Roboto',
       textTheme: const TextTheme(
@@ -105,7 +116,8 @@ class AppTheme {
           letterSpacing: 0,
         ),
         unselectedIconTheme: IconThemeData(color: Colors.white70),
-        unselectedLabelTextStyle: TextStyle(color: Colors.white70, fontSize: 20, letterSpacing: 0),
+        unselectedLabelTextStyle:
+            TextStyle(color: Colors.white70, fontSize: 20, letterSpacing: 0),
       ),
       inputDecorationTheme: const InputDecorationTheme(
         filled: true,
@@ -176,5 +188,20 @@ class AppTheme {
         dividerThickness: 0.6,
       ),
     );
+  }
+}
+
+class _NoAnimationPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _NoAnimationPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return child;
   }
 }

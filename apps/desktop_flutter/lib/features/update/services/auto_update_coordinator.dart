@@ -59,7 +59,10 @@ class AutoUpdateCoordinator {
       if (!await onBeforeUpdate()) return;
       final file = await service.downloadAndVerify(update);
       if (!await onInstallConfirmation(update, file)) return;
-      await service.launchDownloadedPackage(file);
+      await service.launchDownloadedPackage(
+        file,
+        packageFormat: update.packageFormat,
+      );
       exit(0);
     } catch (_) {
       // A falha no atualizador não pode impedir o aplicativo de iniciar.

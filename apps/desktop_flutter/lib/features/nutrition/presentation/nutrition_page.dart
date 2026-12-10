@@ -51,8 +51,7 @@ class NutritionPage extends StatefulWidget {
   State<NutritionPage> createState() => _NutritionPageState();
 }
 
-class _NutritionPageState extends State<NutritionPage>
-    with SingleTickerProviderStateMixin {
+class _NutritionPageState extends State<NutritionPage> {
   static const _pdfReport = NutritionPdfReport();
   static final _generatedReportStore = GeneratedReportStore.defaultStore();
   static const _formatter = BrDecimalFormatter();
@@ -64,7 +63,6 @@ class _NutritionPageState extends State<NutritionPage>
   final List<FoodCustomColumn> _customFoodColumns = [];
   final Set<String> _formulationFoodKeys = {};
   final Set<String> _mixerFoodKeys = {};
-  late final TabController _tabController;
 
   Set<String> get _effectiveMixerFoodKeys => {..._formulationFoodKeys};
   Widget? _foodsTabWidget;
@@ -100,8 +98,6 @@ class _NutritionPageState extends State<NutritionPage>
     super.initState();
     _nutritionController = NutritionController();
     _nutritionController.addListener(_onControllerChanged);
-    _tabController = TabController(length: 5, vsync: this);
-    widget.navigationTab?.addListener(_onNavigationTabChanged);
     widget.resetRequest?.addListener(_onResetRequested);
     widget.savedFormulationsRequest?.addListener(_onSavedFormulationsRequested);
     widget.saveFormulationRequest?.addListener(_onSaveFormulationRequested);
@@ -136,16 +132,6 @@ class _NutritionPageState extends State<NutritionPage>
 
   void _onControllerChanged() {
     if (mounted) setState(() {});
-  }
-
-  void _onNavigationTabChanged() {
-    final index = widget.navigationTab?.value ?? 0;
-    if (index >= 0 && index < 5 && _tabController.index != index) {
-      // A navegação vem da barra lateral e deve ser imediata. Uma animação
-      // pendente pode sobrescrever o índice quando o usuário troca de aba
-      // rapidamente.
-      _tabController.index = index;
-    }
   }
 
   void _onResetRequested() {
@@ -477,13 +463,11 @@ class _NutritionPageState extends State<NutritionPage>
     _nutritionController
       ..removeListener(_onControllerChanged)
       ..dispose();
-    widget.navigationTab?.removeListener(_onNavigationTabChanged);
     widget.resetRequest?.removeListener(_onResetRequested);
     widget.savedFormulationsRequest
         ?.removeListener(_onSavedFormulationsRequested);
     widget.saveFormulationRequest?.removeListener(_onSaveFormulationRequested);
     widget.actions?.saveBeforeUpdate = null;
-    _tabController.dispose();
     _calculationDebounce?.cancel();
     _initialWeightController.dispose();
     _finalWeightController.dispose();
@@ -550,23 +534,32 @@ class _NutritionPageState extends State<NutritionPage>
                   },
                 ),
               ),
-              Expanded(
-                child: TabBarView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  controller: _tabController,
-                  children: [
-                    _TabBody(child: _buildEntradaTab()),
-                    _TabBody(child: _buildFoodsTab()),
-                    _TabBody(child: _buildFormulationTab()),
-                    _TabBody(child: _buildMixerTab()),
-                    _TabBody(child: _buildRentabilityTab()),
-                  ],
-                ),
-              ),
+              Expanded(child: _buildNavigationTabs()),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildNavigationTabs() {
+    final tabs = [
+      _TabBody(child: _buildEntradaTab()),
+      _TabBody(child: _buildFoodsTab()),
+      _TabBody(child: _buildFormulationTab()),
+      _TabBody(child: _buildMixerTab()),
+      _TabBody(child: _buildRentabilityTab()),
+    ];
+    final navigationTab = widget.navigationTab;
+    if (navigationTab == null) {
+      return IndexedStack(index: 0, children: tabs);
+    }
+    return ValueListenableBuilder<int>(
+      valueListenable: navigationTab,
+      builder: (_, index, __) => IndexedStack(
+        index: index.clamp(0, tabs.length - 1),
+        children: tabs,
+      ),
     );
   }
 

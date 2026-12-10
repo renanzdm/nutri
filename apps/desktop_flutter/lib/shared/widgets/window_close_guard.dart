@@ -63,6 +63,7 @@ class _WindowCloseGuardState extends State<WindowCloseGuard>
     ).then((confirmed) async {
       _dialogOpen = false;
       if (confirmed == true) {
+        await windowManager.setPreventClose(false);
         await windowManager.destroy();
       }
     });
