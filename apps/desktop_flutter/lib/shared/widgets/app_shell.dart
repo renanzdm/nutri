@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../app/app_routes.dart';
@@ -13,6 +14,7 @@ class AppShell extends StatelessWidget {
     this.onShowSavedFormulations,
     this.onSaveFormulation,
     this.onCheckForUpdates,
+    this.updateDownloadProgress,
     super.key,
   });
 
@@ -24,6 +26,7 @@ class AppShell extends StatelessWidget {
   final VoidCallback? onShowSavedFormulations;
   final VoidCallback? onSaveFormulation;
   final VoidCallback? onCheckForUpdates;
+  final ValueListenable<double?>? updateDownloadProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +40,7 @@ class AppShell extends StatelessWidget {
             onShowSavedFormulations: onShowSavedFormulations,
             onSaveFormulation: onSaveFormulation,
             onCheckForUpdates: onCheckForUpdates,
+            updateDownloadProgress: updateDownloadProgress,
             onDestinationSelected: (index) {
               if (moduleNavigation) {
                 onModuleSelected?.call(index);
@@ -73,6 +77,7 @@ class _ShellNavigation extends StatelessWidget {
     this.onShowSavedFormulations,
     this.onSaveFormulation,
     this.onCheckForUpdates,
+    this.updateDownloadProgress,
   });
 
   final int selectedIndex;
@@ -82,6 +87,7 @@ class _ShellNavigation extends StatelessWidget {
   final VoidCallback? onShowSavedFormulations;
   final VoidCallback? onSaveFormulation;
   final VoidCallback? onCheckForUpdates;
+  final ValueListenable<double?>? updateDownloadProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -182,9 +188,12 @@ class _ShellNavigation extends StatelessWidget {
                   selectedIndex: selectedIndex,
                   onDestinationSelected: onDestinationSelected,
                   destinations: destinations,
-                  onShowSavedFormulations: selectedIndex == 5 ? null : onShowSavedFormulations,
-                  onSaveFormulation: selectedIndex == 5 ? null : onSaveFormulation,
+                  onShowSavedFormulations:
+                      selectedIndex == 5 ? null : onShowSavedFormulations,
+                  onSaveFormulation:
+                      selectedIndex == 5 ? null : onSaveFormulation,
                   onCheckForUpdates: onCheckForUpdates,
+                  updateDownloadProgress: updateDownloadProgress,
                 ),
               ),
               TextButton.icon(
@@ -209,6 +218,7 @@ class _ShellDestinationList extends StatelessWidget {
     this.onShowSavedFormulations,
     this.onSaveFormulation,
     this.onCheckForUpdates,
+    this.updateDownloadProgress,
   });
 
   final int selectedIndex;
@@ -217,28 +227,42 @@ class _ShellDestinationList extends StatelessWidget {
   final VoidCallback? onShowSavedFormulations;
   final VoidCallback? onSaveFormulation;
   final VoidCallback? onCheckForUpdates;
+  final ValueListenable<double?>? updateDownloadProgress;
 
   @override
   Widget build(BuildContext context) {
     return ListView.separated(
       padding: const EdgeInsets.only(top: 8),
-      itemCount: destinations.length + (onShowSavedFormulations == null ? 0 : 2) + 1,
+      itemCount:
+          destinations.length + (onShowSavedFormulations == null ? 0 : 2) + 1,
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         if (index >= destinations.length) {
           final actionIndex = index - destinations.length;
           final savedActionsCount = onShowSavedFormulations == null ? 0 : 2;
           if (actionIndex >= savedActionsCount) {
-            return _ShellActionItem(
-              icon: Icons.update,
-              label: 'Verificar atualizações',
-              onPressed: onCheckForUpdates ?? () {},
+            _ShellActionItem buildUpdateAction(double? progress) =>
+                _ShellActionItem(
+                  icon: Icons.update,
+                  label: 'Verificar atualizações',
+                  onPressed: onCheckForUpdates ?? () {},
+                  progress: progress,
+                );
+            if (updateDownloadProgress == null) return buildUpdateAction(null);
+            return ValueListenableBuilder<double?>(
+              valueListenable: updateDownloadProgress!,
+              builder: (_, progress, __) => buildUpdateAction(progress),
             );
           }
           return _ShellActionItem(
-            icon: actionIndex == 0 ? Icons.folder_open_outlined : Icons.save_outlined,
-            label: actionIndex == 0 ? 'Formulações salvas' : 'Salvar formulação',
-            onPressed: actionIndex == 0 ? onShowSavedFormulations! : onSaveFormulation!,
+            icon: actionIndex == 0
+                ? Icons.folder_open_outlined
+                : Icons.save_outlined,
+            label:
+                actionIndex == 0 ? 'Formulações salvas' : 'Salvar formulação',
+            onPressed: actionIndex == 0
+                ? onShowSavedFormulations!
+                : onSaveFormulation!,
           );
         }
         final destination = destinations[index];
@@ -247,7 +271,9 @@ class _ShellDestinationList extends StatelessWidget {
         return Semantics(
           button: true,
           selected: selected,
-          label: destination.label is Text ? (destination.label as Text).data : null,
+          label: destination.label is Text
+              ? (destination.label as Text).data
+              : null,
           child: SizedBox(
             height: 52,
             child: Stack(
@@ -281,18 +307,26 @@ class _ShellDestinationList extends StatelessWidget {
                             children: [
                               IconTheme(
                                 data: IconThemeData(
-                                  color: selected ? AppTheme.foreground : Colors.white70,
+                                  color: selected
+                                      ? AppTheme.foreground
+                                      : Colors.white70,
                                   size: 24,
                                 ),
-                                child: selected ? destination.selectedIcon : destination.icon,
+                                child: selected
+                                    ? destination.selectedIcon
+                                    : destination.icon,
                               ),
                               const SizedBox(width: 14),
                               Expanded(
                                 child: DefaultTextStyle.merge(
                                   style: TextStyle(
                                     fontSize: 20.0,
-                                    color: selected ? AppTheme.foreground : Colors.white70,
-                                    fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+                                    color: selected
+                                        ? AppTheme.foreground
+                                        : Colors.white70,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : FontWeight.w400,
                                   ),
                                   child: destination.label,
                                 ),
@@ -318,11 +352,13 @@ class _ShellActionItem extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onPressed,
+    this.progress,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onPressed;
+  final double? progress;
 
   @override
   Widget build(BuildContext context) {
@@ -356,12 +392,37 @@ class _ShellActionItem extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               maxLines: 3,
                               style: const TextStyle(
-                                fontSize: 16,
+                                fontSize: 20,
                                 color: Colors.white70,
                                 fontWeight: FontWeight.w400,
                               ),
                             ),
                           ),
+                          if (progress != null) ...[
+                            const SizedBox(width: 8),
+                            SizedBox(
+                              width: 34,
+                              height: 34,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  CircularProgressIndicator(
+                                    value: progress,
+                                    strokeWidth: 3,
+                                    color: Colors.white,
+                                  ),
+                                  Text(
+                                    '${(progress! * 100).round()}%',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),

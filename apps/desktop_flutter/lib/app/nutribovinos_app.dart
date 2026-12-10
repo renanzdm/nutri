@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -8,11 +10,12 @@ import '../features/nutrition/presentation/nutrition_page.dart';
 import '../features/nutrition/presentation/reports_page.dart';
 import '../features/update/data/update_service.dart';
 import '../features/update/domain/app_update.dart';
+import '../features/update/services/auto_update_coordinator.dart';
 import '../shared/theme/app_theme.dart';
 import '../shared/widgets/app_shell.dart';
 import 'app_routes.dart';
 
-class NutribovinosApp extends StatelessWidget {
+class NutribovinosApp extends StatefulWidget {
   const NutribovinosApp({
     required this.config,
     this.nutritionRepository,
@@ -21,6 +24,34 @@ class NutribovinosApp extends StatelessWidget {
 
   final AppConfig config;
   final NutritionRepository? nutritionRepository;
+
+  @override
+  State<NutribovinosApp> createState() => _NutribovinosAppState();
+}
+
+class _NutribovinosAppState extends State<NutribovinosApp> {
+  late final ValueNotifier<double?> _updateDownloadProgress;
+  late final AutoUpdateCoordinator _autoUpdate;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateDownloadProgress = ValueNotifier<double?>(null);
+    _autoUpdate = AutoUpdateCoordinator(
+      config: widget.config,
+      onDownloadProgress: (progress) {
+        _updateDownloadProgress.value = progress;
+      },
+      onInstallConfirmation: _confirmInstall,
+    )..start();
+  }
+
+  @override
+  void dispose() {
+    _autoUpdate.dispose();
+    _updateDownloadProgress.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,7 +67,7 @@ class NutribovinosApp extends StatelessWidget {
           final savedFormulationsRequest = ValueNotifier<int>(0);
           final saveFormulationRequest = ValueNotifier<int>(0);
           return LicenseGate(
-            config: config,
+            config: widget.config,
             child: ValueListenableBuilder<int>(
               valueListenable: navigationTab,
               builder: (context, index, _) => AppShell(
@@ -46,11 +77,13 @@ class NutribovinosApp extends StatelessWidget {
                 onReset: () => resetRequest.value++,
                 onShowSavedFormulations: () => savedFormulationsRequest.value++,
                 onSaveFormulation: () => saveFormulationRequest.value++,
-                onCheckForUpdates: () => _checkForUpdates(context, config),
+                onCheckForUpdates: () =>
+                    _checkForUpdates(context, widget.config),
+                updateDownloadProgress: _updateDownloadProgress,
                 child: index == 5
                     ? const ReportsPage()
                     : NutritionPage(
-                        repository: nutritionRepository,
+                        repository: widget.nutritionRepository,
                         navigationTab: navigationTab,
                         resetRequest: resetRequest,
                         savedFormulationsRequest: savedFormulationsRequest,
@@ -62,6 +95,32 @@ class NutribovinosApp extends StatelessWidget {
         },
       },
     );
+  }
+
+  Future<bool> _confirmInstall(AppUpdate update, File file) async {
+    _updateDownloadProgress.value = null;
+    if (!mounted) return false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Instalar atualização ${update.version}?'),
+        content: Text(
+          'A atualização foi baixada. O aplicativo será fechado e o instalador será iniciado agora.\n\nPacote: ${file.path}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Depois'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Fechar e instalar'),
+          ),
+        ],
+      ),
+    );
+    return confirmed == true;
   }
 
   Future<void> _checkForUpdates(BuildContext context, AppConfig config) async {
@@ -118,6 +177,7 @@ class NutribovinosApp extends StatelessWidget {
         );
       }
     } finally {
+      _updateDownloadProgress.value = null;
       service.dispose();
     }
   }
@@ -130,14 +190,17 @@ class NutribovinosApp extends StatelessWidget {
     final service = UpdateService(
       currentVersion: config.appVersion,
       manifestUrl: Uri.parse(config.updateManifestUrl),
+      onDownloadProgress: (progress) {
+        _updateDownloadProgress.value = progress;
+      },
     );
     try {
       final file = await service.downloadAndVerify(update);
       if (!context.mounted) return;
-      await _showUpdateMessage(
-        context,
-        'Atualização baixada em:\n${file.path}\n\nFeche o aplicativo e execute o arquivo baixado para instalar.',
-      );
+      if (await _confirmInstall(update, file)) {
+        await service.launchDownloadedPackage(file);
+        exit(0);
+      }
     } catch (error) {
       if (context.mounted) {
         await _showUpdateMessage(

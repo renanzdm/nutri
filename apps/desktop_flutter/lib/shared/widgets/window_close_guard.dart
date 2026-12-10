@@ -19,7 +19,7 @@ class _WindowCloseGuardState extends State<WindowCloseGuard>
   @override
   void initState() {
     super.initState();
-    if (Platform.isWindows) {
+    if (Platform.isWindows || Platform.isLinux) {
       windowManager.addListener(this);
       _enableCloseGuard();
     }
@@ -31,7 +31,7 @@ class _WindowCloseGuardState extends State<WindowCloseGuard>
 
   @override
   void dispose() {
-    if (Platform.isWindows) {
+    if (Platform.isWindows || Platform.isLinux) {
       windowManager.removeListener(this);
     }
     super.dispose();

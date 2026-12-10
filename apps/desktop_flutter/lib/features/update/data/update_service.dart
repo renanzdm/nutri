@@ -10,10 +10,12 @@ class UpdateService {
     required this.currentVersion,
     required this.manifestUrl,
     HttpClient? httpClient,
+    this.onDownloadProgress,
   }) : _httpClient = httpClient ?? HttpClient();
 
   final String currentVersion;
   final Uri manifestUrl;
+  final void Function(double? progress)? onDownloadProgress;
   final HttpClient _httpClient;
 
   Future<AppUpdate?> checkForUpdate() async {
@@ -85,7 +87,20 @@ class UpdateService {
       'nutribovinos-update-${update.version.replaceAll('.', '_')}$extension',
     );
     final sink = file.openWrite();
-    await response.pipe(sink);
+    var received = 0;
+    final total = response.contentLength;
+    onDownloadProgress?.call(total > 0 ? 0 : null);
+    try {
+      await for (final chunk in response) {
+        received += chunk.length;
+        sink.add(chunk);
+        onDownloadProgress?.call(
+          total > 0 ? (received / total).clamp(0.0, 1.0) : null,
+        );
+      }
+    } finally {
+      await sink.close();
+    }
     final digest = await sha256.bind(file.openRead()).first;
     if (digest.toString().toLowerCase() != update.sha256) {
       await file.delete();
@@ -93,6 +108,7 @@ class UpdateService {
         'A atualização foi baixada, mas a assinatura SHA-256 não confere.',
       );
     }
+    onDownloadProgress?.call(1);
     return file;
   }
 

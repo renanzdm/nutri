@@ -3,11 +3,23 @@ import 'dart:io';
 
 import '../../../core/config/app_config.dart';
 import '../data/update_service.dart';
+import '../domain/app_update.dart';
+
+typedef UpdateInstallConfirmation = Future<bool> Function(
+  AppUpdate update,
+  File package,
+);
 
 class AutoUpdateCoordinator {
-  AutoUpdateCoordinator({required this.config});
+  AutoUpdateCoordinator({
+    required this.config,
+    required this.onInstallConfirmation,
+    this.onDownloadProgress,
+  });
 
   final AppConfig config;
+  final UpdateInstallConfirmation onInstallConfirmation;
+  final void Function(double? progress)? onDownloadProgress;
   Timer? _initialTimer;
   Timer? _periodicTimer;
   bool _running = false;
@@ -37,16 +49,19 @@ class AutoUpdateCoordinator {
     final service = UpdateService(
       currentVersion: config.appVersion,
       manifestUrl: Uri.parse(config.updateManifestUrl),
+      onDownloadProgress: onDownloadProgress,
     );
     try {
       final update = await service.checkForUpdate();
       if (update == null) return;
       final file = await service.downloadAndVerify(update);
+      if (!await onInstallConfirmation(update, file)) return;
       await service.launchDownloadedPackage(file);
       exit(0);
     } catch (_) {
       // A falha no atualizador não pode impedir o aplicativo de iniciar.
     } finally {
+      onDownloadProgress?.call(null);
       service.dispose();
       _running = false;
     }
