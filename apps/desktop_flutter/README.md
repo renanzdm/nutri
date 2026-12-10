@@ -62,6 +62,11 @@ O SHA-256 precisa ser calculado sobre o arquivo final publicado. No Windows,
 use `Get-FileHash`; no Linux, use `sha256sum`. O aplicativo nao baixa arquivos
 que nao estejam em HTTPS ou cujo hash nao corresponda ao manifesto.
 
+Em producao, o aplicativo verifica automaticamente uma nova versao 30 segundos
+apos iniciar e depois a cada seis horas. O pacote e salvo em `Downloads`; no
+Windows, o instalador e aberto automaticamente e o aplicativo atual fecha para
+permitir a instalacao.
+
 ## Dados locais
 
 O perfil nutricional salvo pela interface fica em:

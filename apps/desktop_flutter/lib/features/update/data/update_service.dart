@@ -79,8 +79,9 @@ class UpdateService {
     final extension = remoteName.contains('.')
         ? '.${remoteName.split('.').last.replaceAll(RegExp(r'[^a-zA-Z0-9]'), '')}'
         : '';
+    final directory = await _downloadsDirectory();
     final file = File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}'
+      '${directory.path}${Platform.pathSeparator}'
       'nutribovinos-update-${update.version.replaceAll('.', '_')}$extension',
     );
     final sink = file.openWrite();
@@ -93,6 +94,32 @@ class UpdateService {
       );
     }
     return file;
+  }
+
+  Future<void> launchDownloadedPackage(File file) async {
+    if (!await file.exists()) {
+      throw StateError('Pacote de atualização não encontrado: ${file.path}.');
+    }
+    if (Platform.isWindows) {
+      await Process.start(file.path, [], mode: ProcessStartMode.detached);
+      return;
+    }
+    await Process.run('chmod', ['+x', file.path]);
+    await Process.start(file.path, [], mode: ProcessStartMode.detached);
+  }
+
+  Future<Directory> _downloadsDirectory() async {
+    final home = Platform.isWindows
+        ? Platform.environment['USERPROFILE']
+        : Platform.environment['HOME'];
+    if (home != null && home.trim().isNotEmpty) {
+      final downloads = Directory(
+        '$home${Platform.pathSeparator}Downloads',
+      );
+      await downloads.create(recursive: true);
+      return downloads;
+    }
+    return Directory.systemTemp;
   }
 
   void dispose() => _httpClient.close(force: true);
