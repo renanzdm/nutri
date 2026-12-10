@@ -14,11 +14,13 @@ class AutoUpdateCoordinator {
   AutoUpdateCoordinator({
     required this.config,
     required this.onInstallConfirmation,
+    required this.onBeforeUpdate,
     this.onDownloadProgress,
   });
 
   final AppConfig config;
   final UpdateInstallConfirmation onInstallConfirmation;
+  final Future<bool> Function() onBeforeUpdate;
   final void Function(double? progress)? onDownloadProgress;
   Timer? _initialTimer;
   Timer? _periodicTimer;
@@ -54,6 +56,7 @@ class AutoUpdateCoordinator {
     try {
       final update = await service.checkForUpdate();
       if (update == null) return;
+      if (!await onBeforeUpdate()) return;
       final file = await service.downloadAndVerify(update);
       if (!await onInstallConfirmation(update, file)) return;
       await service.launchDownloadedPackage(file);

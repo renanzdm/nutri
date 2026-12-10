@@ -25,6 +25,10 @@ part 'tabs/mixer_tab.dart';
 part 'tabs/rentability_tab.dart';
 part 'widgets/nutrition_shared_widgets.dart';
 
+class NutritionPageActions {
+  Future<bool> Function()? saveBeforeUpdate;
+}
+
 class NutritionPage extends StatefulWidget {
   const NutritionPage({
     this.repository,
@@ -32,6 +36,7 @@ class NutritionPage extends StatefulWidget {
     this.resetRequest,
     this.savedFormulationsRequest,
     this.saveFormulationRequest,
+    this.actions,
     super.key,
   });
 
@@ -40,6 +45,7 @@ class NutritionPage extends StatefulWidget {
   final ValueNotifier<int>? resetRequest;
   final ValueNotifier<int>? savedFormulationsRequest;
   final ValueNotifier<int>? saveFormulationRequest;
+  final NutritionPageActions? actions;
 
   @override
   State<NutritionPage> createState() => _NutritionPageState();
@@ -99,6 +105,7 @@ class _NutritionPageState extends State<NutritionPage>
     widget.resetRequest?.addListener(_onResetRequested);
     widget.savedFormulationsRequest?.addListener(_onSavedFormulationsRequested);
     widget.saveFormulationRequest?.addListener(_onSaveFormulationRequested);
+    widget.actions?.saveBeforeUpdate = _saveCurrentFormulation;
     _formulationRepository =
         widget.repository ?? SavedFormulationRepository.defaultRepository();
     for (final controller in [
@@ -472,6 +479,7 @@ class _NutritionPageState extends State<NutritionPage>
     widget.savedFormulationsRequest
         ?.removeListener(_onSavedFormulationsRequested);
     widget.saveFormulationRequest?.removeListener(_onSaveFormulationRequested);
+    widget.actions?.saveBeforeUpdate = null;
     _tabController.dispose();
     _calculationDebounce?.cancel();
     _initialWeightController.dispose();
@@ -791,9 +799,9 @@ class _NutritionPageState extends State<NutritionPage>
       ..addAll(_formulationFoodKeys);
   }
 
-  Future<void> _saveCurrentFormulation() async {
+  Future<bool> _saveCurrentFormulation() async {
     if (_formulationFoodKeys.isEmpty) {
-      return;
+      return true;
     }
     var clientName = _loadedClientName ?? '';
     var name = _loadedFormulationName ?? '';
@@ -856,7 +864,7 @@ class _NutritionPageState extends State<NutritionPage>
       ),
     );
     if (savedData == null || !mounted) {
-      return;
+      return false;
     }
     final selectedClient = savedData.$1;
     final selectedName = savedData.$2;
@@ -885,6 +893,7 @@ class _NutritionPageState extends State<NutritionPage>
           _feedbackIsError = false;
         });
       }
+      return true;
     } on Object catch (error) {
       if (mounted) {
         setState(() {
@@ -892,6 +901,7 @@ class _NutritionPageState extends State<NutritionPage>
           _feedbackIsError = true;
         });
       }
+      return false;
     }
   }
 

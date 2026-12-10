@@ -32,6 +32,7 @@ class NutribovinosApp extends StatefulWidget {
 class _NutribovinosAppState extends State<NutribovinosApp> {
   late final ValueNotifier<double?> _updateDownloadProgress;
   late final AutoUpdateCoordinator _autoUpdate;
+  final _nutritionActions = NutritionPageActions();
 
   @override
   void initState() {
@@ -39,6 +40,7 @@ class _NutribovinosAppState extends State<NutribovinosApp> {
     _updateDownloadProgress = ValueNotifier<double?>(null);
     _autoUpdate = AutoUpdateCoordinator(
       config: widget.config,
+      onBeforeUpdate: _saveBeforeUpdate,
       onDownloadProgress: (progress) {
         _updateDownloadProgress.value = progress;
       },
@@ -88,6 +90,7 @@ class _NutribovinosAppState extends State<NutribovinosApp> {
                         resetRequest: resetRequest,
                         savedFormulationsRequest: savedFormulationsRequest,
                         saveFormulationRequest: saveFormulationRequest,
+                        actions: _nutritionActions,
                       ),
               ),
             ),
@@ -95,6 +98,10 @@ class _NutribovinosAppState extends State<NutribovinosApp> {
         },
       },
     );
+  }
+
+  Future<bool> _saveBeforeUpdate() async {
+    return await _nutritionActions.saveBeforeUpdate?.call() ?? true;
   }
 
   Future<bool> _confirmInstall(AppUpdate update, File file) async {
@@ -187,6 +194,7 @@ class _NutribovinosAppState extends State<NutribovinosApp> {
     AppConfig config,
     AppUpdate update,
   ) async {
+    if (!await _saveBeforeUpdate()) return;
     final service = UpdateService(
       currentVersion: config.appVersion,
       manifestUrl: Uri.parse(config.updateManifestUrl),
