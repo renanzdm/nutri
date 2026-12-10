@@ -69,6 +69,10 @@ permitir a instalacao.
 
 ## Dados locais
 
+No Linux, o pacote distribuido e um AppImage. O workflow
+`.github/workflows/build-linux-release.yml` gera esse pacote quando uma tag
+`vX.Y.Z` e publicada no GitHub e atualiza o `latest.json` da release.
+
 O perfil nutricional salvo pela interface fica em:
 
 ```text
