@@ -141,7 +141,10 @@ class _NutritionPageState extends State<NutritionPage>
   void _onNavigationTabChanged() {
     final index = widget.navigationTab?.value ?? 0;
     if (index >= 0 && index < 5 && _tabController.index != index) {
-      _tabController.animateTo(index);
+      // A navegação vem da barra lateral e deve ser imediata. Uma animação
+      // pendente pode sobrescrever o índice quando o usuário troca de aba
+      // rapidamente.
+      _tabController.index = index;
     }
   }
 
