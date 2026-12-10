@@ -62,8 +62,11 @@ jobs:
           VERSION: ${{ env.RELEASE_TAG }}
         run: |
           VERSION_NUMBER="${VERSION#v}"
-          mkdir -p AppDir/usr/bin AppDir/usr/share/applications
+          mkdir -p AppDir/usr/bin AppDir/usr/share/applications \
+            AppDir/usr/share/icons/hicolor/256x256/apps
           cp -a build/linux/x64/release/bundle/. AppDir/usr/bin/
+          cp assets/branding/boi888_app_icon.png \
+            AppDir/usr/share/icons/hicolor/256x256/apps/nutribovinos_desktop.png
           cat > AppDir/usr/share/applications/nutribovinos.desktop <<'DESKTOP'
           [Desktop Entry]
           Name=Boi 888
