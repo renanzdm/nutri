@@ -94,8 +94,12 @@ jobs:
           BUNDLE_DIR="build/linux/x64/release/bundle"
           STAGING_DIR="$(mktemp -d)"
           mkdir -p "${STAGING_DIR}/usr/lib/nutribovinos" \
-            "${STAGING_DIR}/usr/share/applications" "${STAGING_DIR}/DEBIAN"
+            "${STAGING_DIR}/usr/share/applications" \
+            "${STAGING_DIR}/usr/share/icons/hicolor/256x256/apps" \
+            "${STAGING_DIR}/DEBIAN"
           cp -a "${BUNDLE_DIR}/." "${STAGING_DIR}/usr/lib/nutribovinos/"
+          cp assets/branding/boi888_app_icon.png \
+            "${STAGING_DIR}/usr/share/icons/hicolor/256x256/apps/nutribovinos_desktop.png"
 
           cat > "${STAGING_DIR}/DEBIAN/control" <<EOF
           Package: nutribovinos
@@ -113,6 +117,7 @@ jobs:
           Name=Boi 888
           Comment=Gestao nutricional de bovinos
           Exec=/usr/lib/nutribovinos/nutribovinos_desktop
+          Icon=nutribovinos_desktop
           Terminal=false
           Type=Application
           Categories=Office;Science;
