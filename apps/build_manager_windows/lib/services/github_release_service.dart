@@ -16,9 +16,11 @@ class GitHubReleaseService {
     final tag = 'v${request.versionName.trim()}';
     final assetName = File(build.artifactPath).uri.pathSegments.last;
     final sha256 = await _sha256(build.artifactPath);
+    final temporaryDirectory = await Directory.systemTemp.createTemp(
+      'nutribovinos-release-',
+    );
     final manifestFile = File(
-      '${Directory.systemTemp.path}${Platform.pathSeparator}'
-      'nutribovinos-latest-${request.versionName.replaceAll('.', '_')}.json',
+      '${temporaryDirectory.path}${Platform.pathSeparator}latest.json',
     );
     final manifest = {
       'version': request.versionName.trim(),
@@ -50,12 +52,15 @@ class GitHubReleaseService {
             : request.releaseNotes.trim(),
         '--latest',
         build.artifactPath,
-        '${manifestFile.path}#latest.json',
+        manifestFile.path,
       ]);
       _log(
           'Release publicada: https://github.com/$repository/releases/tag/$tag');
     } finally {
       if (await manifestFile.exists()) await manifestFile.delete();
+      if (await temporaryDirectory.exists()) {
+        await temporaryDirectory.delete();
+      }
     }
   }
 
@@ -94,8 +99,9 @@ class GitHubReleaseService {
   }
 
   Future<void> _runGh(List<String> arguments) async {
-    _log('> gh ${arguments.join(' ')}');
-    final result = await Process.run('gh', arguments, runInShell: true);
+    final executable = await _findGhExecutable();
+    _log('> $executable ${arguments.join(' ')}');
+    final result = await Process.run(executable, arguments);
     if (result.stdout.toString().trim().isNotEmpty) {
       _log(result.stdout.toString().trim());
     }
@@ -103,6 +109,42 @@ class GitHubReleaseService {
       throw ProcessException(
           'gh', arguments, result.stderr.toString(), result.exitCode);
     }
+  }
+
+  Future<String> _findGhExecutable() async {
+    final candidates = <String>[
+      r'C:\Program Files\GitHub CLI\gh.exe',
+      r'C:\Program Files (x86)\GitHub CLI\gh.exe',
+    ];
+    final localAppData = Platform.environment['LOCALAPPDATA'];
+    if (localAppData != null && localAppData.trim().isNotEmpty) {
+      candidates.add(
+        '$localAppData${Platform.pathSeparator}Programs${Platform.pathSeparator}GitHub CLI${Platform.pathSeparator}gh.exe',
+      );
+    }
+    for (final candidate in candidates) {
+      if (await File(candidate).exists()) return candidate;
+    }
+
+    try {
+      final result = await Process.run('where.exe', ['gh.exe']);
+      if (result.exitCode == 0) {
+        final path = result.stdout
+            .toString()
+            .split(RegExp(r'[\r\n]+'))
+            .map((line) => line.trim())
+            .firstWhere((line) => line.isNotEmpty, orElse: () => '');
+        if (path.isNotEmpty && await File(path).exists()) return path;
+      }
+    } on ProcessException {
+      // A mensagem abaixo orienta a instalação/reabertura do gerenciador.
+    }
+
+    throw StateError(
+      'GitHub CLI nao encontrado. Feche e abra novamente o build_manager '
+      'apos instalar o gh, ou verifique se gh.exe existe em '
+      'C:\\Program Files\\GitHub CLI.',
+    );
   }
 
   void _log(String message) => onLog?.call(message);
