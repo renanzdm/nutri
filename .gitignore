@@ -22,3 +22,8 @@ Thumbs.db
 
 # local tooling
 .turbo/
+
+# Flutter generated files
+**/.dart_tool/
+**/flutter/ephemeral/
+**/build/
