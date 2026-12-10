@@ -56,5 +56,6 @@ Linux, cria um AppImage e um `.deb` e adiciona os dois arquivos na mesma
 release. O `latest.json` usa o `.deb` para a atualizacao Linux e registra o
 formato e o SHA-256 do pacote.
 
-Para iniciar manualmente, abra a aba `Actions`, selecione `Build Linux release`,
-clique em `Run workflow` e informe uma tag de release existente.
+O workflow tambem e acionado automaticamente quando uma release e publicada.
+Para corrigir uma release antiga, abra a aba `Actions`, selecione `Build Linux
+release`, clique em `Run workflow` e informe a tag existente.
