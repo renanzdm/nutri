@@ -356,7 +356,7 @@ class _ShellActionItem extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               maxLines: 3,
                               style: const TextStyle(
-                                fontSize: 20,
+                                fontSize: 16,
                                 color: Colors.white70,
                                 fontWeight: FontWeight.w400,
                               ),
