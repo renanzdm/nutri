@@ -19,7 +19,7 @@ jobs:
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.3'
+          flutter-version: '3.50.2'
           cache: true
 
       - name: Install Linux dependencies
@@ -40,7 +40,16 @@ jobs:
 
       - name: Build Linux bundle
         working-directory: apps/desktop_flutter
-        run: flutter build linux --release
+        env:
+          LICENSE_PUBLIC_KEY: ${{ secrets.LICENSE_PUBLIC_KEY }}
+        run: |
+          if [ -z "${LICENSE_PUBLIC_KEY}" ]; then
+            echo "Secret LICENSE_PUBLIC_KEY não configurado."
+            exit 1
+          fi
+          flutter build linux --release \
+            --dart-define=APP_ENV=production \
+            "--dart-define=LICENSE_PUBLIC_KEY=${LICENSE_PUBLIC_KEY}"
 
       - name: Install AppImage tooling
         run: |
