@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import '../../../core/formatters/br_decimal_formatter.dart';
+import 'mixer_batch_calculator.dart';
 import 'nutrition_constants.dart';
 import 'nutrition_inputs.dart';
 import 'nutrition_snapshot.dart';
@@ -35,6 +36,41 @@ class NutritionCalculator {
     FormulationSnapshot formulation,
   ) {
     final parameters = input.parameters;
+    final selectedStageValue = _parameterNumber(
+      parameters,
+      'mixerSelectedStage',
+    ).round();
+    final selectedStage = selectedStageValue < 1
+        ? 1
+        : selectedStageValue > 3
+            ? 3
+            : selectedStageValue;
+    final selectedBatch = _calculateSelectedBatch(
+      parameters,
+      selectedStage,
+    );
+    final selectedBatchKgByFood = <String, double>{
+      for (final key in _mixerFoodKeys(parameters))
+        key: _nonNegativeParameterNumber(
+          parameters,
+          '${key}Mixer${selectedStage}BatchKg',
+        ),
+    };
+    final selectedBatchTotalKg = selectedBatchKgByFood.values.fold<double>(
+      0,
+      (sum, value) => sum + value,
+    );
+    double dailyForStage(String key, int stage) {
+      if (stage == selectedStage &&
+          selectedBatchTotalKg > 0 &&
+          formulation.originalMatterIntakeKg != null) {
+        return formulation.originalMatterIntakeKg! *
+            (selectedBatchKgByFood[key] ?? 0) /
+            selectedBatchTotalKg;
+      }
+      return _parameterNumber(parameters, '${key}Mixer${stage}DailyKg');
+    }
+
     final referenceByFood = <String, double>{
       for (final row in formulation.foodRows)
         row.foodKey: row.originalMatterIntakeKgPerDay ?? 0,
@@ -44,9 +80,9 @@ class NutritionCalculator {
           (key) => MixerFoodAllocation(
             foodKey: key,
             referenceDailyKg: referenceByFood[key] ?? 0,
-            stage1DailyKg: _parameterNumber(parameters, '${key}Mixer1DailyKg'),
-            stage2DailyKg: _parameterNumber(parameters, '${key}Mixer2DailyKg'),
-            stage3DailyKg: _parameterNumber(parameters, '${key}Mixer3DailyKg'),
+            stage1DailyKg: dailyForStage(key, 1),
+            stage2DailyKg: dailyForStage(key, 2),
+            stage3DailyKg: dailyForStage(key, 3),
           ),
         )
         .toList(growable: false);
@@ -74,6 +110,9 @@ class NutritionCalculator {
       name: 'Misturador 1 (concentrado)',
       capacityKg: _parameterNumber(parameters, 'mixer1CapacityKg'),
       sources: directSources(1),
+      explicitBatchKg: selectedStage == 1 && selectedBatch != null
+          ? selectedBatchKgByFood
+          : const <String, double>{},
     );
     final stage2 = _buildMixerStage(
       name: 'Misturador 2 (volumoso)',
@@ -88,6 +127,9 @@ class NutritionCalculator {
             isPreviousMix: true,
           ),
       ],
+      explicitBatchKg: selectedStage == 2 && selectedBatch != null
+          ? selectedBatchKgByFood
+          : const <String, double>{},
     );
     final stage3 = _buildMixerStage(
       name: 'Misturador 3',
@@ -102,13 +144,15 @@ class NutritionCalculator {
             isPreviousMix: true,
           ),
       ],
+      explicitBatchKg: selectedStage == 3 && selectedBatch != null
+          ? selectedBatchKgByFood
+          : const <String, double>{},
     );
     final directIngredientsTotalKg = allocations.fold<double>(
       0,
       (sum, allocation) => sum + allocation.allocatedDailyKg,
     );
     final referenceOriginalMatterKg = formulation.originalMatterIntakeKg;
-
     return MixerSnapshot(
       referenceOriginalMatterKg: referenceOriginalMatterKg,
       directIngredientsTotalKg: directIngredientsTotalKg,
@@ -119,6 +163,36 @@ class NutritionCalculator {
       stage1: stage1,
       stage2: stage2,
       stage3: stage3,
+      selectedStage: selectedStage,
+      selectedBatch: selectedBatch,
+    );
+  }
+
+  MixerBatchCalculation? _calculateSelectedBatch(
+    Map<String, Object?> parameters,
+    int stage,
+  ) {
+    final prefix = 'Mixer${stage}BatchKg';
+    final keys = _mixerFoodKeys(parameters);
+    final hasBatchParameters = keys.any(
+      (key) =>
+          parameters.containsKey('${key}$prefix') &&
+          _parameterNumber(parameters, '${key}$prefix') > 0,
+    );
+    if (!hasBatchParameters) {
+      return null;
+    }
+
+    final foods = keys.map(
+      (key) => MixerBatchFoodInput(
+        foodKey: key,
+        batchKg: _parameterNumber(parameters, '${key}${prefix}'),
+        dryMatterPct: _parameterNumber(parameters, '${key}DryMatter') * 100,
+      ),
+    );
+    return const MixerBatchCalculator().calculate(
+      foods: foods,
+      capacityKg: _parameterNumber(parameters, 'mixer${stage}CapacityKg'),
     );
   }
 
@@ -126,13 +200,19 @@ class NutritionCalculator {
     required String name,
     required double capacityKg,
     required List<_MixerSource> sources,
+    Map<String, double> explicitBatchKg = const {},
   }) {
     final totalDailyKg = sources.fold<double>(
       0,
       (sum, source) => sum + source.dailyKg,
     );
     final rows = sources.map((source) {
-      final share = totalDailyKg > 0 ? source.dailyKg / totalDailyKg : 0.0;
+      final calculatedBatchKg =
+          totalDailyKg > 0 ? source.dailyKg / totalDailyKg * capacityKg : 0.0;
+      final batchKg = explicitBatchKg.containsKey(source.key)
+          ? explicitBatchKg[source.key]!
+          : calculatedBatchKg;
+      final share = capacityKg > 0 ? batchKg / capacityKg : 0.0;
 
       return MixerComponentRow(
         key: source.key,
@@ -721,13 +801,22 @@ class NutritionCalculator {
     return _numberFromValue(value);
   }
 
+  double _nonNegativeParameterNumber(
+    Map<String, Object?> parameters,
+    String key,
+  ) {
+    final value = _parameterNumber(parameters, key);
+    return value.isFinite && value > 0 ? value : 0;
+  }
+
   double _numberFromValue(Object? value) {
     if (value == null || value == '') {
       return 0;
     }
 
     if (value is num) {
-      return value.toDouble();
+      final number = value.toDouble();
+      return number.isFinite ? number : 0;
     }
 
     final parsed = _decimalFormatter.parseDecimal(value.toString());

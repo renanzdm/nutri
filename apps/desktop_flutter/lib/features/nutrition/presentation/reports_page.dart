@@ -90,6 +90,86 @@ class _ReportsPageState extends State<ReportsPage> {
     }
   }
 
+  Future<void> _renameReport(GeneratedReport report) async {
+    final controller = TextEditingController(text: report.fileName);
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) {
+        String? error;
+        return StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: const Text('Renomear relatório'),
+            content: TextField(
+              controller: controller,
+              autofocus: true,
+              decoration: InputDecoration(
+                labelText: 'Nome do arquivo',
+                hintText: 'Ex.: relatorio_novembro.pdf',
+                errorText: error,
+              ),
+              onSubmitted: (_) {
+                final value = controller.text.trim();
+                if (value.isEmpty) {
+                  setDialogState(() => error = 'Informe um nome.');
+                } else {
+                  Navigator.of(dialogContext).pop(value);
+                }
+              },
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final value = controller.text.trim();
+                  if (value.isEmpty) {
+                    setDialogState(() => error = 'Informe um nome.');
+                  } else {
+                    Navigator.of(dialogContext).pop(value);
+                  }
+                },
+                child: const Text('Renomear'),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+    controller.dispose();
+    if (newName == null || !mounted) return;
+
+    final normalizedName =
+        newName.toLowerCase().endsWith('.pdf') ? newName : '$newName.pdf';
+    try {
+      await _store.rename(report.id, normalizedName);
+      if (!mounted) return;
+      setState(() {
+        _reports = _reports
+            .map((current) => current.id == report.id
+                ? GeneratedReport(
+                    id: current.id,
+                    fileName: normalizedName,
+                    path:
+                        '${File(current.path).parent.path}${Platform.pathSeparator}$normalizedName',
+                    generatedAt: current.generatedAt,
+                  )
+                : current)
+            .toList(growable: false);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Relatório renomeado com sucesso.')),
+      );
+    } on Object catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text('Não foi possível renomear o relatório: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(34, 28, 34, 26),
@@ -152,6 +232,11 @@ class _ReportsPageState extends State<ReportsPage> {
           trailing: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              IconButton(
+                onPressed: () => _renameReport(report),
+                tooltip: 'Renomear relatório',
+                icon: const Icon(Icons.edit_outlined),
+              ),
               IconButton(
                 onPressed: () => _removeReport(report),
                 tooltip: 'Remover da lista',

@@ -8,6 +8,7 @@ import '../domain/license_issuer.dart';
 import '../domain/signing_keys.dart';
 import '../domain/windows_build_request.dart';
 import '../services/windows_build_service.dart';
+import '../services/github_release_service.dart';
 import '../services/license_audit_service.dart';
 
 class BuildManagerPage extends StatefulWidget {
@@ -25,6 +26,7 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
       TextEditingController(text: 'apps/desktop_flutter');
   final _versionController = TextEditingController(text: '1.0.0');
   final _buildNumberController = TextEditingController(text: '1');
+  final _releaseNotesController = TextEditingController();
   final _customerIdController = TextEditingController();
   final _customerNameController = TextEditingController();
   final _fingerprintController = TextEditingController();
@@ -49,6 +51,7 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
     _projectPathController.dispose();
     _versionController.dispose();
     _buildNumberController.dispose();
+    _releaseNotesController.dispose();
     _customerIdController.dispose();
     _customerNameController.dispose();
     _fingerprintController.dispose();
@@ -77,7 +80,7 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
     });
   }
 
-  Future<void> _buildWindows() async {
+  Future<void> _buildWindows({required bool publish}) async {
     await _guard(() async {
       final keys = _keys ?? await _keyStore.loadOrCreate();
       setState(() => _keys = keys);
@@ -90,6 +93,7 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
           versionName: _versionController.text,
           buildNumber: _buildNumberController.text,
           publicKeyBase64: keys.publicKeyBase64,
+          releaseNotes: _releaseNotesController.text,
         ),
       );
       setState(() => _lastArtifact = result.artifactPath);
@@ -98,6 +102,20 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
             ? 'Instalador gerado: ${result.artifactPath}'
             : 'Pacote ZIP gerado: ${result.artifactPath}',
       );
+      if (publish) {
+        await GitHubReleaseService(onLog: _appendLog).publishWindows(
+          request: WindowsBuildRequest(
+            repositoryUrl: _repositoryUrl,
+            branch: _branchController.text,
+            flutterProjectPath: _projectPathController.text,
+            versionName: _versionController.text,
+            buildNumber: _buildNumberController.text,
+            publicKeyBase64: keys.publicKeyBase64,
+            releaseNotes: _releaseNotesController.text,
+          ),
+          build: result,
+        );
+      }
     });
   }
 
@@ -318,16 +336,37 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
           'O resultado sera um instalador em portugues, pronto para ser '
           'enviado ao cliente. Requer Inno Setup 6 instalado neste computador.',
         ),
+        const SizedBox(height: 12),
+        TextField(
+          controller: _releaseNotesController,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'Notas da release (opcional)',
+            hintText: 'Correcoes e melhorias desta versao',
+          ),
+        ),
         const SizedBox(height: 20),
-        FilledButton.icon(
-          onPressed: _busy ? null : _buildWindows,
-          icon: _busy
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.install_desktop_outlined),
-          label: const Text('Baixar projeto e gerar Windows'),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [
+            FilledButton.icon(
+              onPressed: _busy ? null : () => _buildWindows(publish: false),
+              icon: _busy
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.install_desktop_outlined),
+              label: const Text('Gerar Windows'),
+            ),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _buildWindows(publish: true),
+              icon: const Icon(Icons.cloud_upload_outlined),
+              label: const Text('Gerar e publicar no GitHub'),
+            ),
+          ],
         ),
       ],
     );

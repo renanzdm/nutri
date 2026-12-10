@@ -1,3 +1,5 @@
+import 'mixer_batch_calculator.dart';
+
 class NutritionCalculationResult {
   const NutritionCalculationResult({
     required this.calculationEngine,
@@ -35,6 +37,8 @@ class MixerSnapshot {
     required this.stage1,
     required this.stage2,
     required this.stage3,
+    required this.selectedStage,
+    required this.selectedBatch,
   });
 
   final double? referenceOriginalMatterKg;
@@ -44,6 +48,8 @@ class MixerSnapshot {
   final MixerStageSnapshot stage1;
   final MixerStageSnapshot stage2;
   final MixerStageSnapshot stage3;
+  final int selectedStage;
+  final MixerBatchCalculation? selectedBatch;
 }
 
 class MixerStageSnapshot {

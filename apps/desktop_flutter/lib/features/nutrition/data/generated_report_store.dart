@@ -90,4 +90,43 @@ class GeneratedReportStore {
       remaining.map((report) => report.toJson()).toList(growable: false),
     ));
   }
+
+  Future<void> rename(String id, String newFileName) async {
+    final trimmedName = newFileName.trim();
+    if (trimmedName.isEmpty) {
+      throw ArgumentError('O nome do relatório não pode ficar vazio.');
+    }
+    if (trimmedName.contains('/') || trimmedName.contains(r'\')) {
+      throw ArgumentError('O nome do relatório não pode conter caminhos.');
+    }
+
+    final reports = await list();
+    final index = reports.indexWhere((report) => report.id == id);
+    if (index < 0) {
+      throw StateError('Relatório não encontrado.');
+    }
+
+    final report = reports[index];
+    final newPath =
+        '${File(report.path).parent.path}${Platform.pathSeparator}$trimmedName';
+    if (newPath != report.path && await File(newPath).exists()) {
+      throw FileSystemException('Já existe um arquivo com esse nome.', newPath);
+    }
+
+    if (newPath != report.path) {
+      await File(report.path).rename(newPath);
+    }
+
+    reports[index] = GeneratedReport(
+      id: report.id,
+      fileName: trimmedName,
+      path: newPath,
+      generatedAt: report.generatedAt,
+    );
+    final file = File(filePath);
+    await file.parent.create(recursive: true);
+    await file.writeAsString(const JsonEncoder.withIndent('  ').convert(
+      reports.map((item) => item.toJson()).toList(growable: false),
+    ));
+  }
 }

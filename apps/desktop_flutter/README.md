@@ -45,7 +45,33 @@ flutter analyze
 flutter test
 ```
 
+## Atualizacoes pelo GitHub Releases
+
+O aplicativo possui a acao `Verificar atualizacoes` no menu lateral. Para
+ativa-la em uma versao distribuida, gere um manifesto baseado em
+`docs/latest.json.example`, publique os arquivos em uma GitHub Release e
+informe a URL HTTPS do manifesto no build:
+
+```powershell
+flutter run -d windows `
+  --dart-define=APP_VERSION=1.0.1 `
+  --dart-define=UPDATE_MANIFEST_URL=https://raw.githubusercontent.com/USUARIO/REPOSITORIO/main/apps/desktop_flutter/docs/latest.json
+```
+
+O SHA-256 precisa ser calculado sobre o arquivo final publicado. No Windows,
+use `Get-FileHash`; no Linux, use `sha256sum`. O aplicativo nao baixa arquivos
+que nao estejam em HTTPS ou cujo hash nao corresponda ao manifesto.
+
+Em producao, o aplicativo verifica automaticamente uma nova versao 30 segundos
+apos iniciar e depois a cada seis horas. O pacote e salvo em `Downloads`; no
+Windows, o instalador e aberto automaticamente e o aplicativo atual fecha para
+permitir a instalacao.
+
 ## Dados locais
+
+No Linux, o pacote distribuido e um AppImage. O workflow
+`.github/workflows/build-linux-release.yml` gera esse pacote quando uma tag
+`vX.Y.Z` e publicada no GitHub e atualiza o `latest.json` da release.
 
 O perfil nutricional salvo pela interface fica em:
 

@@ -42,4 +42,30 @@ void main() {
     expect(remaining, hasLength(1));
     expect(remaining.single.fileName, 'primeiro.pdf');
   });
+
+  test('renames the PDF and updates its path in the index', () async {
+    final tempDir =
+        await Directory.systemTemp.createTemp('nutribovinos_reports_');
+    final path = '${tempDir.path}${Platform.pathSeparator}reports.json';
+    final oldPath = '${tempDir.path}${Platform.pathSeparator}original.pdf';
+    await File(oldPath).writeAsString('pdf');
+    final store = GeneratedReportStore(filePath: path);
+
+    addTearDown(() async {
+      if (await tempDir.exists()) {
+        await tempDir.delete(recursive: true);
+      }
+    });
+
+    await store.add(fileName: 'original.pdf', path: oldPath);
+    final report = (await store.list()).single;
+    await store.rename(report.id, 'renomeado.pdf');
+
+    final renamedPath = '${tempDir.path}${Platform.pathSeparator}renomeado.pdf';
+    final renamed = (await store.list()).single;
+    expect(renamed.fileName, 'renomeado.pdf');
+    expect(renamed.path, renamedPath);
+    expect(await File(oldPath).exists(), isFalse);
+    expect(await File(renamedPath).readAsString(), 'pdf');
+  });
 }

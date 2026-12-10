@@ -217,7 +217,9 @@ class _SummaryItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayValue = value == null ? '--' : (value! * multiplier).toStringAsFixed(2).replaceAll('.', ',');
+    final displayValue = value == null
+        ? '--'
+        : (value! * multiplier).toStringAsFixed(2).replaceAll('.', ',');
 
     return SizedBox(
       width: 250,
@@ -255,10 +257,11 @@ class _SummaryItem extends StatelessWidget {
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      '$displayValue $suffix',
+                      _formatValueWithSuffix(displayValue, suffix),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 28.0),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.w800, fontSize: 28.0),
                     ),
                   ],
                 ),
@@ -284,7 +287,8 @@ class _FeedbackBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final foreground = isError ? colorScheme.error : colorScheme.primary;
-    final background = isError ? colorScheme.errorContainer : colorScheme.primaryContainer;
+    final background =
+        isError ? colorScheme.errorContainer : colorScheme.primaryContainer;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -350,7 +354,10 @@ class _FoodTableState extends State<_FoodTable> {
 
   @override
   Widget build(BuildContext context) {
-    final columns = widget.dataColumns ?? widget.columns.map((column) => DataColumn(label: Text(column))).toList(growable: false);
+    final columns = widget.dataColumns ??
+        widget.columns
+            .map((column) => DataColumn(label: Text(column)))
+            .toList(growable: false);
     final visibleColumnIndices = List<int>.generate(
       columns.length,
       (index) => index,
@@ -465,7 +472,8 @@ class _FoodTableState extends State<_FoodTable> {
   double _columnWidth(BuildContext context, DataColumn column, int index) {
     final baseWidth = index == 0 ? 220.0 : (index == 1 ? 150.0 : 112.0);
     final headerWidth = _measureHeader(context, column.label);
-    return (baseWidth < headerWidth + 28 ? headerWidth + 28 : baseWidth).clamp(100.0, index == 0 ? 260.0 : 220.0);
+    return (baseWidth < headerWidth + 28 ? headerWidth + 28 : baseWidth)
+        .clamp(100.0, index == 0 ? 260.0 : 220.0);
   }
 
   Widget _headerLabel(Widget label) {
@@ -562,7 +570,9 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayValue = value == null ? '--' : (value! * multiplier).toStringAsFixed(2).replaceAll('.', ',');
+    final displayValue = value == null
+        ? '--'
+        : (value! * multiplier).toStringAsFixed(2).replaceAll('.', ',');
 
     return SizedBox(
       width: 220,
@@ -590,7 +600,7 @@ class _MetricCard extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                '$displayValue $suffix',
+                _formatValueWithSuffix(displayValue, suffix),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
@@ -719,7 +729,10 @@ class _ReadOnlyValueCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final text = value == null ? '--' : '${(value! * multiplier).toStringAsFixed(3).replaceAll('.', ',')} $suffix';
+    final displayValue = value == null
+        ? '--'
+        : (value! * multiplier).toStringAsFixed(3).replaceAll('.', ',');
+    final text = _formatValueWithSuffix(displayValue, suffix);
 
     return SizedBox(
       width: 120,
@@ -735,6 +748,19 @@ class _ReadOnlyValueCell extends StatelessWidget {
       ),
     );
   }
+}
+
+String _formatValueWithSuffix(String displayValue, String suffix) {
+  if (displayValue == '--') {
+    return displayValue;
+  }
+  if (suffix == 'R\$') {
+    return 'R\$ $displayValue';
+  }
+  if (suffix.startsWith('R\$/')) {
+    return 'R\$ $displayValue/${suffix.substring(3)}';
+  }
+  return '$displayValue $suffix';
 }
 
 String _breedLabel(NutritionBreed value) {

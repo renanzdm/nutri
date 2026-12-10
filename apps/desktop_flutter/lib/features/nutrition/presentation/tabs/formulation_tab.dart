@@ -10,6 +10,14 @@ extension _FormulationTabBuilder on _NutritionPageState {
     final selectedFoods = _editableFoods
         .where((food) => _formulationFoodKeys.contains(food.key))
         .toList(growable: false);
+    final foodsWithoutParticipation = selectedFoods
+        .where(
+          (food) =>
+              (_optionalPercent(_controller('${food.key}DietDryMatter').text) ??
+                  0) <=
+              0,
+        )
+        .toList(growable: false);
 
     return _SectionCard(
       title: 'Formulação',
@@ -24,22 +32,6 @@ extension _FormulationTabBuilder on _NutritionPageState {
               spacing: 8,
               runSpacing: 8,
               children: [
-                OutlinedButton.icon(
-                  onPressed: _showSavedFormulations,
-                  icon: const Icon(Icons.folder_open_outlined),
-                  label: const Text('Formulações salvas'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _formulationFoodKeys.isEmpty
-                      ? null
-                      : _saveCurrentFormulation,
-                  icon: const Icon(Icons.save_outlined),
-                  label: Text(
-                    _loadedFormulationId == null
-                        ? 'Salvar formulação'
-                        : 'Salvar alterações',
-                  ),
-                ),
                 FilledButton.icon(
                   onPressed: _showAddFoodsDialog,
                   icon: const Icon(Icons.add),
@@ -53,6 +45,15 @@ extension _FormulationTabBuilder on _NutritionPageState {
             const _EmptyFormulation()
           else ...[
             _DietParticipationSummary(formulation: formulation),
+            if (foodsWithoutParticipation.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  'Informe a participação MS antes de usar no Misturador: '
+                  '${foodsWithoutParticipation.map((food) => food.name).join(', ')}.',
+                  style: TextStyle(color: Colors.orange.shade800),
+                ),
+              ),
             const SizedBox(height: 16),
             _FoodTable(
               columns: const [
@@ -886,7 +887,7 @@ const _nutritionReferences = [
     valueKey: 'etherExtractPct',
     unit: '%',
     multiplier: 100,
-    finalTarget: _NutritionTarget(min: 0.06),
+    finalTarget: _NutritionTarget(max: 0.06),
     adaptationTarget: _NutritionTarget(max: 0.05),
     showStatus: false,
   ),

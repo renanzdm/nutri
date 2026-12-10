@@ -1,0 +1,169 @@
+name: Build Linux release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Tag da release existente (ex.: v1.0.10)'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ubuntu-22.04
+    env:
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event_name == 'release' && github.event.release.tag_name || github.ref_name }}
+
+    steps:
+      - name: Baixar codigo
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event_name == 'release' && github.event.release.tag_name || github.ref_name }}
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Instalar dependencias Linux
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsqlite3-dev dpkg-dev wget jq
+
+      - name: Preparar plataforma Linux
+        working-directory: apps/desktop_flutter
+        run: flutter create --platforms=linux --project-name nutribovinos_desktop .
+
+      - name: Gerar aplicativo Linux
+        working-directory: apps/desktop_flutter
+        env:
+          VERSION: ${{ env.RELEASE_TAG }}
+          UPDATE_MANIFEST_URL: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+        run: |
+          VERSION_NUMBER="${VERSION#v}"
+          flutter pub get
+          flutter build linux --release \
+            --build-name="$VERSION_NUMBER" \
+            --build-number="${GITHUB_RUN_NUMBER}" \
+            --dart-define=APP_ENV=production \
+            --dart-define=APP_VERSION="$VERSION_NUMBER" \
+            --dart-define=UPDATE_MANIFEST_URL="$UPDATE_MANIFEST_URL"
+
+      - name: Empacotar AppImage
+        working-directory: apps/desktop_flutter
+        env:
+          VERSION: ${{ env.RELEASE_TAG }}
+        run: |
+          VERSION_NUMBER="${VERSION#v}"
+          mkdir -p AppDir/usr/bin AppDir/usr/share/applications \
+            AppDir/usr/share/icons/hicolor/256x256/apps
+          cp -a build/linux/x64/release/bundle/. AppDir/usr/bin/
+          cp assets/branding/boi888_app_icon.png \
+            AppDir/usr/share/icons/hicolor/256x256/apps/nutribovinos_desktop.png
+          cat > AppDir/usr/share/applications/nutribovinos.desktop <<'DESKTOP'
+          [Desktop Entry]
+          Name=Boi 888
+          Comment=Gestao nutricional de bovinos
+          Exec=nutribovinos_desktop
+          Icon=nutribovinos_desktop
+          Type=Application
+          Categories=Office;Science;
+          DESKTOP
+          cp AppDir/usr/share/applications/nutribovinos.desktop AppDir/nutribovinos.desktop
+          ln -sf usr/bin/nutribovinos_desktop AppDir/AppRun
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage -O linuxdeploy.AppImage
+          wget -q https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage -O appimagetool.AppImage
+          chmod +x linuxdeploy.AppImage appimagetool.AppImage
+          ./linuxdeploy.AppImage --appimage-extract-and-run --appdir AppDir --executable AppDir/usr/bin/nutribovinos_desktop --desktop-file AppDir/usr/share/applications/nutribovinos.desktop
+          ./appimagetool.AppImage --appimage-extract-and-run AppDir "nutribovinos-${VERSION_NUMBER}-x86_64.AppImage"
+          test -f "nutribovinos-${VERSION_NUMBER}-x86_64.AppImage"
+
+      - name: Empacotar DEB
+        working-directory: apps/desktop_flutter
+        env:
+          VERSION: ${{ env.RELEASE_TAG }}
+        run: |
+          VERSION_NUMBER="${VERSION#v}"
+          BUNDLE_DIR="build/linux/x64/release/bundle"
+          STAGING_DIR="$(mktemp -d)"
+          mkdir -p "${STAGING_DIR}/usr/lib/nutribovinos" \
+            "${STAGING_DIR}/usr/share/applications" \
+            "${STAGING_DIR}/usr/share/icons/hicolor/256x256/apps" \
+            "${STAGING_DIR}/DEBIAN"
+          cp -a "${BUNDLE_DIR}/." "${STAGING_DIR}/usr/lib/nutribovinos/"
+          cp assets/branding/boi888_app_icon.png \
+            "${STAGING_DIR}/usr/share/icons/hicolor/256x256/apps/nutribovinos_desktop.png"
+
+          cat > "${STAGING_DIR}/DEBIAN/control" <<EOF
+          Package: nutribovinos
+          Version: ${VERSION_NUMBER}
+          Section: science
+          Priority: optional
+          Architecture: amd64
+          Maintainer: NutriBovinos
+          Description: Nutrição de precisão para bovinos
+           Aplicativo desktop para cálculo e formulação nutricional de bovinos.
+          EOF
+
+          cat > "${STAGING_DIR}/usr/share/applications/nutribovinos.desktop" <<'DESKTOP'
+          [Desktop Entry]
+          Name=Boi 888
+          Comment=Gestao nutricional de bovinos
+          Exec=/usr/lib/nutribovinos/nutribovinos_desktop
+          Icon=nutribovinos_desktop
+          Terminal=false
+          Type=Application
+          Categories=Office;Science;
+          DESKTOP
+
+          dpkg-deb --build "${STAGING_DIR}" "nutribovinos_${VERSION_NUMBER}_amd64.deb"
+          test -f "nutribovinos_${VERSION_NUMBER}_amd64.deb"
+
+      - name: Publicar pacote Linux na Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ env.RELEASE_TAG }}
+        working-directory: apps/desktop_flutter
+        run: |
+          VERSION_NUMBER="${VERSION#v}"
+          DEB_ASSET="nutribovinos_${VERSION_NUMBER}_amd64.deb"
+          SHA256="$(sha256sum "$DEB_ASSET" | cut -d ' ' -f 1)"
+          REPOSITORY="${GITHUB_REPOSITORY}"
+          URL="https://github.com/${REPOSITORY}/releases/download/${VERSION}/${DEB_ASSET}"
+
+          if ! gh release view "$VERSION" --repo "$REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$VERSION" --repo "$REPOSITORY" --title "Boi 888 $VERSION" --notes "Atualizacao $VERSION" --latest
+          fi
+
+          MANIFEST_DOWNLOADED=false
+          for attempt in {1..12}; do
+            if gh release download "$VERSION" --repo "$REPOSITORY" --pattern latest.json --dir . --clobber >/dev/null 2>&1; then
+              MANIFEST_DOWNLOADED=true
+              break
+            fi
+            sleep 5
+          done
+
+          if [ "$MANIFEST_DOWNLOADED" = true ]; then
+            jq --arg url "$URL" --arg sha256 "$SHA256" '.linux = {format: "deb", url: $url, sha256: $sha256}' latest.json > latest.json.tmp
+            mv latest.json.tmp latest.json
+          else
+            jq -n \
+              --arg version "$VERSION_NUMBER" \
+              --arg publishedAt "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              --arg url "$URL" \
+              --arg sha256 "$SHA256" \
+              '{version: $version, publishedAt: $publishedAt, notes: "Atualizacao Linux", linux: {format: "deb", url: $url, sha256: $sha256}}' > latest.json
+          fi
+
+          gh release upload "$VERSION" "nutribovinos-${VERSION_NUMBER}-x86_64.AppImage" "$DEB_ASSET" latest.json --repo "$REPOSITORY" --clobber
+          jq -e --arg url "$URL" '.linux.format == "deb" and .linux.url == $url and (.linux.sha256 | test("^[a-f0-9]{64}$"))' latest.json >/dev/null
