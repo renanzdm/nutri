@@ -52,8 +52,9 @@ O nome do repositorio esta configurado atualmente como `renanzdm/nutri` em
 O pacote Linux e gerado pelo GitHub Actions, porque o build manager roda no
 Windows. Depois que o gerenciador publicar uma release com a tag `vX.Y.Z`, o
 workflow `.github/workflows/build-linux-release.yml` compila o Flutter para
-Linux, cria um AppImage e adiciona o arquivo na mesma release. O workflow
-tambem atualiza o `latest.json` com a URL e o SHA-256 do AppImage.
+Linux, cria um AppImage e um `.deb` e adiciona os dois arquivos na mesma
+release. O `latest.json` usa o `.deb` para a atualizacao Linux e registra o
+formato e o SHA-256 do pacote.
 
 Para iniciar manualmente, abra a aba `Actions`, selecione `Build Linux release`,
 clique em `Run workflow` e informe uma tag de release existente.
