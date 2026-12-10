@@ -13,6 +13,7 @@ import '../features/update/domain/app_update.dart';
 import '../features/update/services/auto_update_coordinator.dart';
 import '../shared/theme/app_theme.dart';
 import '../shared/widgets/app_shell.dart';
+import '../shared/widgets/window_close_guard.dart';
 import 'app_routes.dart';
 
 class NutribovinosApp extends StatefulWidget {
@@ -70,30 +71,34 @@ class _NutribovinosAppState extends State<NutribovinosApp> {
           final resetRequest = ValueNotifier<int>(0);
           final savedFormulationsRequest = ValueNotifier<int>(0);
           final saveFormulationRequest = ValueNotifier<int>(0);
-          return LicenseGate(
-            config: widget.config,
-            child: ValueListenableBuilder<int>(
-              valueListenable: navigationTab,
-              builder: (context, index, _) => AppShell(
-                selectedIndex: index,
-                moduleNavigation: true,
-                onModuleSelected: (selected) => navigationTab.value = selected,
-                onReset: () => resetRequest.value++,
-                onShowSavedFormulations: () => savedFormulationsRequest.value++,
-                onSaveFormulation: () => saveFormulationRequest.value++,
-                onCheckForUpdates: () =>
-                    _checkForUpdates(context, widget.config),
-                updateDownloadProgress: _updateDownloadProgress,
-                child: index == 5
-                    ? const ReportsPage()
-                    : NutritionPage(
-                        repository: widget.nutritionRepository,
-                        navigationTab: navigationTab,
-                        resetRequest: resetRequest,
-                        savedFormulationsRequest: savedFormulationsRequest,
-                        saveFormulationRequest: saveFormulationRequest,
-                        actions: _nutritionActions,
-                      ),
+          return WindowCloseGuard(
+            child: LicenseGate(
+              config: widget.config,
+              child: ValueListenableBuilder<int>(
+                valueListenable: navigationTab,
+                builder: (context, index, _) => AppShell(
+                  selectedIndex: index,
+                  moduleNavigation: true,
+                  onModuleSelected: (selected) =>
+                      navigationTab.value = selected,
+                  onReset: () => resetRequest.value++,
+                  onShowSavedFormulations: () =>
+                      savedFormulationsRequest.value++,
+                  onSaveFormulation: () => saveFormulationRequest.value++,
+                  onCheckForUpdates: () =>
+                      _checkForUpdates(context, widget.config),
+                  updateDownloadProgress: _updateDownloadProgress,
+                  child: index == 5
+                      ? const ReportsPage()
+                      : NutritionPage(
+                          repository: widget.nutritionRepository,
+                          navigationTab: navigationTab,
+                          resetRequest: resetRequest,
+                          savedFormulationsRequest: savedFormulationsRequest,
+                          saveFormulationRequest: saveFormulationRequest,
+                          actions: _nutritionActions,
+                        ),
+                ),
               ),
             ),
           );

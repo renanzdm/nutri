@@ -15,6 +15,7 @@ class WindowCloseGuard extends StatefulWidget {
 class _WindowCloseGuardState extends State<WindowCloseGuard>
     with WindowListener {
   bool _dialogOpen = false;
+  bool _closing = false;
 
   @override
   void initState() {
@@ -39,7 +40,7 @@ class _WindowCloseGuardState extends State<WindowCloseGuard>
 
   @override
   void onWindowClose() {
-    if (!mounted || _dialogOpen) return;
+    if (!mounted || _dialogOpen || _closing) return;
     _dialogOpen = true;
     showDialog<bool>(
       context: context,
@@ -63,8 +64,13 @@ class _WindowCloseGuardState extends State<WindowCloseGuard>
     ).then((confirmed) async {
       _dialogOpen = false;
       if (confirmed == true) {
+        _closing = true;
         await windowManager.setPreventClose(false);
         await windowManager.destroy();
+        // Em algumas combinações de GTK/window_manager o callback retorna
+        // sem destruir a janela. O encerramento explícito evita que o botão
+        // de fechar fique sem efeito.
+        exit(0);
       }
     });
   }
