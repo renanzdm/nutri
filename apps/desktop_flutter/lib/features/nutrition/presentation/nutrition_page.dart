@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
@@ -102,7 +103,8 @@ class _NutritionPageState extends State<NutritionPage> {
     widget.savedFormulationsRequest?.addListener(_onSavedFormulationsRequested);
     widget.saveFormulationRequest?.addListener(_onSaveFormulationRequested);
     widget.actions?.saveBeforeUpdate = _saveCurrentFormulation;
-    _formulationRepository = widget.repository ?? SavedFormulationRepository.defaultRepository();
+    _formulationRepository =
+        widget.repository ?? SavedFormulationRepository.defaultRepository();
     for (final controller in [
       _initialWeightController,
       _finalWeightController,
@@ -124,7 +126,8 @@ class _NutritionPageState extends State<NutritionPage> {
   NutritionBreed get _breed => _nutritionController.breed;
   NutritionPurpose get _purpose => _nutritionController.purpose;
   NutritionCategory get _category => _nutritionController.category;
-  NutritionProductionSystem get _productionSystem => _nutritionController.productionSystem;
+  NutritionProductionSystem get _productionSystem =>
+      _nutritionController.productionSystem;
   bool get _isFinalDiet => _nutritionController.isFinalDiet;
   NutritionCalculationResult? get _result => _nutritionController.result;
 
@@ -280,7 +283,8 @@ class _NutritionPageState extends State<NutritionPage> {
     final food = await showDialog<EditableFood>(
       context: context,
       builder: (context) => _NewFoodDialog(
-        categories: _editableFoods.map((food) => food.category).toSet().toList()..sort(),
+        categories: _editableFoods.map((food) => food.category).toSet().toList()
+          ..sort(),
         customColumns: List.unmodifiable(_customFoodColumns),
       ),
     );
@@ -340,7 +344,8 @@ class _NutritionPageState extends State<NutritionPage> {
         _controller(_customFoodControllerKey(food.key, column.key), '');
       }
       _refreshFoodsTab();
-      _feedbackMessage = 'Coluna informativa adicionada para todos os alimentos.';
+      _feedbackMessage =
+          'Coluna informativa adicionada para todos os alimentos.';
       _feedbackIsError = false;
     });
     await _persistCustomFoodMetadata();
@@ -373,7 +378,9 @@ class _NutritionPageState extends State<NutritionPage> {
     setState(() {
       _customFoodColumns.removeWhere((existing) => existing.key == column.key);
       for (final food in _editableFoods) {
-        _parameterControllers.remove(_customFoodControllerKey(food.key, column.key))?.dispose();
+        _parameterControllers
+            .remove(_customFoodControllerKey(food.key, column.key))
+            ?.dispose();
       }
       _refreshFoodsTab();
       _feedbackMessage = 'Coluna removida.';
@@ -401,7 +408,9 @@ class _NutritionPageState extends State<NutritionPage> {
       final column = FoodCustomColumn.fromJson(
         Map<String, Object?>.from(rawColumn),
       );
-      if (column.key.trim().isEmpty || column.name.trim().isEmpty || !keys.add(column.key)) {
+      if (column.key.trim().isEmpty ||
+          column.name.trim().isEmpty ||
+          !keys.add(column.key)) {
         continue;
       }
       columns.add(column);
@@ -425,7 +434,8 @@ class _NutritionPageState extends State<NutritionPage> {
       for (final column in _customFoodColumns) {
         final value = foodValues[column.key];
         if (value != null) {
-          _controller(_customFoodControllerKey(food.key, column.key)).text = value.toString();
+          _controller(_customFoodControllerKey(food.key, column.key)).text =
+              value.toString();
         }
       }
     }
@@ -443,7 +453,8 @@ class _NutritionPageState extends State<NutritionPage> {
 
   Future<void> _persistCustomFoodMetadata() async {
     final profile = await _store.loadProfile();
-    profile['customFoodColumns'] = _customFoodColumns.map((column) => column.toJson()).toList();
+    profile['customFoodColumns'] =
+        _customFoodColumns.map((column) => column.toJson()).toList();
     profile['customFoodValues'] = _buildCustomFoodValues();
     await _store.saveProfile(profile);
   }
@@ -454,7 +465,8 @@ class _NutritionPageState extends State<NutritionPage> {
       ..removeListener(_onControllerChanged)
       ..dispose();
     widget.resetRequest?.removeListener(_onResetRequested);
-    widget.savedFormulationsRequest?.removeListener(_onSavedFormulationsRequested);
+    widget.savedFormulationsRequest
+        ?.removeListener(_onSavedFormulationsRequested);
     widget.saveFormulationRequest?.removeListener(_onSaveFormulationRequested);
     widget.actions?.saveBeforeUpdate = null;
     _calculationDebounce?.cancel();
@@ -729,7 +741,8 @@ class _NutritionPageState extends State<NutritionPage> {
     try {
       for (final foodKey in _formulationFoodKeys) {
         final participation = calculation.participationByFood[foodKey] ?? 0;
-        _controller('${foodKey}DietDryMatter').text = _formatSyncNumber(participation * 100);
+        _controller('${foodKey}DietDryMatter').text =
+            _formatSyncNumber(participation * 100);
       }
     } finally {
       _syncingFormulationAndMixer = false;
@@ -745,7 +758,11 @@ class _NutritionPageState extends State<NutritionPage> {
     if (!value.isFinite || value.abs() < 0.000001) {
       return '0';
     }
-    return value.toStringAsFixed(4).replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '').replaceAll('.', ',');
+    return value
+        .toStringAsFixed(4)
+        .replaceFirst(RegExp(r'0+$'), '')
+        .replaceFirst(RegExp(r'\.$'), '')
+        .replaceAll('.', ',');
   }
 
   void _addFormulationFoods(Iterable<String> foodKeys) {
@@ -772,7 +789,9 @@ class _NutritionPageState extends State<NutritionPage> {
     _mixerFoodKeys
       ..clear()
       ..addAll(
-        rawKeys is List ? rawKeys.whereType<String>().where(catalogKeys.contains) : const <String>[],
+        rawKeys is List
+            ? rawKeys.whereType<String>().where(catalogKeys.contains)
+            : const <String>[],
       )
       ..addAll(_formulationFoodKeys);
   }
@@ -781,6 +800,28 @@ class _NutritionPageState extends State<NutritionPage> {
     if (_formulationFoodKeys.isEmpty) {
       return true;
     }
+    final clientNames = <String, String>{};
+    try {
+      final savedFormulations = await _formulationRepository.list();
+      for (final formulation in savedFormulations) {
+        final client = formulation.clientName.trim();
+        if (client.isNotEmpty && client != 'Sem cliente') {
+          clientNames.putIfAbsent(client.toLowerCase(), () => client);
+        }
+      }
+    } on Object catch (error) {
+      if (mounted) {
+        setState(() {
+          _feedbackMessage = 'Não foi possível carregar os clientes: $error';
+          _feedbackIsError = true;
+        });
+      }
+      return false;
+    }
+    if (!mounted) {
+      return false;
+    }
+    final existingClients = clientNames.values.toList()..sort();
     var clientName = _loadedClientName ?? '';
     var name = _loadedFormulationName ?? '';
     final savedData = await showDialog<(String, String)>(
@@ -793,15 +834,75 @@ class _NutritionPageState extends State<NutritionPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextFormField(
-                  autofocus: true,
-                  initialValue: clientName,
-                  maxLength: 80,
-                  decoration: const InputDecoration(
-                    labelText: 'Cliente',
-                    hintText: 'Ex.: Fazenda Boa Vista',
-                  ),
-                  onChanged: (value) => setDialogState(() => clientName = value),
+                Autocomplete<String>(
+                  initialValue: TextEditingValue(text: clientName),
+                  optionsBuilder: (value) {
+                    final query = value.text.trim().toLowerCase();
+                    if (query.isEmpty) {
+                      return existingClients;
+                    }
+                    return existingClients.where(
+                      (client) => client.toLowerCase().contains(query),
+                    );
+                  },
+                  onSelected: (value) {
+                    setDialogState(() => clientName = value);
+                  },
+                  optionsViewBuilder: (context, onSelected, options) {
+                    return Align(
+                      alignment: Alignment.topLeft,
+                      child: Material(
+                        elevation: 4,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxHeight: 180),
+                          child: ListView.builder(
+                            padding: EdgeInsets.zero,
+                            shrinkWrap: true,
+                            itemCount: options.length,
+                            itemBuilder: (context, index) {
+                              final option = options.elementAt(index);
+                              return ListTile(
+                                dense: true,
+                                leading: const Icon(Icons.person_outline),
+                                title: Text(option),
+                                onTap: () => onSelected(option),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  fieldViewBuilder:
+                      (context, controller, focusNode, onFieldSubmitted) {
+                    return TextFormField(
+                      controller: controller,
+                      focusNode: focusNode,
+                      autofocus: true,
+                      maxLength: 80,
+                      decoration: InputDecoration(
+                        labelText: 'Cliente',
+                        hintText: 'Digite ou escolha um cliente já criado',
+                        suffixIcon: IconButton(
+                          tooltip: 'Escolher cliente',
+                          icon: const Icon(Icons.arrow_drop_down),
+                          onPressed: () {
+                            if (focusNode.hasFocus) {
+                              focusNode.unfocus();
+                            }
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              if (focusNode.canRequestFocus) {
+                                focusNode.requestFocus();
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                      onChanged: (value) =>
+                          setDialogState(() => clientName = value),
+                      onFieldSubmitted: (_) => onFieldSubmitted(),
+                    );
+                  },
                 ),
                 TextFormField(
                   initialValue: name,
@@ -812,7 +913,8 @@ class _NutritionPageState extends State<NutritionPage> {
                   ),
                   onChanged: (value) => setDialogState(() => name = value),
                   onFieldSubmitted: (value) {
-                    if (clientName.trim().isNotEmpty && value.trim().isNotEmpty) {
+                    if (clientName.trim().isNotEmpty &&
+                        value.trim().isNotEmpty) {
                       Navigator.of(dialogContext).pop(
                         (clientName.trim(), value.trim()),
                       );
@@ -848,7 +950,7 @@ class _NutritionPageState extends State<NutritionPage> {
     try {
       final loadedId = _loadedFormulationId;
       if (loadedId == null) {
-        await _formulationRepository.save(
+        _loadedFormulationId = await _formulationRepository.save(
           clientName: selectedClient,
           name: selectedName,
           payload: _buildFormulationProfile(),
@@ -869,6 +971,7 @@ class _NutritionPageState extends State<NutritionPage> {
           _feedbackIsError = false;
         });
       }
+      unawaited(_persistProfile());
       return true;
     } on Object catch (error) {
       if (mounted) {
@@ -899,7 +1002,9 @@ class _NutritionPageState extends State<NutritionPage> {
     Map<String, List<SavedFormulation>> groupedFormulations() {
       final groups = <String, List<SavedFormulation>>{};
       for (final formulation in formulations) {
-        groups.putIfAbsent(formulation.clientName, () => <SavedFormulation>[]).add(formulation);
+        groups
+            .putIfAbsent(formulation.clientName, () => <SavedFormulation>[])
+            .add(formulation);
       }
       return groups;
     }
@@ -957,7 +1062,8 @@ class _NutritionPageState extends State<NutritionPage> {
                                   subtitle: Text(
                                     '${clientFormulations.length} formulação${clientFormulations.length == 1 ? '' : 'ões'}',
                                   ),
-                                  children: clientFormulations.map((formulation) {
+                                  children:
+                                      clientFormulations.map((formulation) {
                                     return ListTile(
                                       contentPadding: const EdgeInsets.only(
                                         left: 24,
@@ -970,43 +1076,53 @@ class _NutritionPageState extends State<NutritionPage> {
                                       subtitle: Text(
                                         'Salva em ${_formatSavedDate(formulation.updatedAt)}',
                                       ),
-                                      onTap: () => Navigator.of(dialogContext).pop(formulation),
+                                      onTap: () => Navigator.of(dialogContext)
+                                          .pop(formulation),
                                       trailing: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
                                           IconButton(
-                                            tooltip: 'Duplicar ${formulation.name}',
+                                            tooltip:
+                                                'Duplicar ${formulation.name}',
                                             icon: const Icon(
                                               Icons.content_copy_outlined,
                                             ),
                                             onPressed: () async {
-                                              final name = await _duplicateNameDialog(
+                                              final name =
+                                                  await _duplicateNameDialog(
                                                 dialogContext,
                                                 formulation.name,
                                               );
                                               if (name == null) return;
-                                              await _formulationRepository.duplicate(
+                                              await _formulationRepository
+                                                  .duplicate(
                                                 id: formulation.id,
                                                 name: name,
                                               );
                                               if (dialogContext.mounted) {
-                                                Navigator.of(dialogContext).pop();
+                                                Navigator.of(dialogContext)
+                                                    .pop();
                                               }
                                             },
                                           ),
                                           IconButton(
-                                            tooltip: 'Excluir ${formulation.name}',
+                                            tooltip:
+                                                'Excluir ${formulation.name}',
                                             icon: const Icon(
                                               Icons.delete_outline,
                                             ),
                                             onPressed: () async {
-                                              final confirmed = await _confirmDeleteFormulation(
+                                              final confirmed =
+                                                  await _confirmDeleteFormulation(
                                                 dialogContext,
                                                 formulation.name,
                                               );
                                               if (!confirmed) return;
-                                              await _formulationRepository.delete(formulation.id);
-                                              formulations = await _formulationRepository.list();
+                                              await _formulationRepository
+                                                  .delete(formulation.id);
+                                              formulations =
+                                                  await _formulationRepository
+                                                      .list();
                                               if (dialogContext.mounted) {
                                                 setDialogState(() {});
                                               }
@@ -1039,6 +1155,7 @@ class _NutritionPageState extends State<NutritionPage> {
       _feedbackMessage = 'Formulação "${selected.name}" carregada.';
       _feedbackIsError = false;
     });
+    unawaited(_persistProfile());
   }
 
   Future<String?> _duplicateNameDialog(
@@ -1102,7 +1219,8 @@ class _NutritionPageState extends State<NutritionPage> {
   Map<String, Object?> _buildFormulationProfile() => {
         'entrada': _buildEntradaProfile(),
         'parameters': {
-          for (final entry in _parameterControllers.entries) entry.key: entry.value.text,
+          for (final entry in _parameterControllers.entries)
+            entry.key: entry.value.text,
         },
         'formulationFoodKeys': _formulationFoodKeys.toList(growable: false),
         'mixerFoodKeys': _effectiveMixerFoodKeys.toList(growable: false),
@@ -1165,7 +1283,11 @@ class _NutritionPageState extends State<NutritionPage> {
         customColumns: List.unmodifiable(_customFoodColumns),
         generatedAt: now,
       );
-      final fileName = _pdfFileName(now);
+      final fileName = _pdfFileName(
+        now,
+        clientName: _loadedClientName,
+        formulationName: _loadedFormulationName,
+      );
       final location = await getSaveLocation(
         suggestedName: fileName,
         acceptedTypeGroups: const [
@@ -1175,14 +1297,17 @@ class _NutritionPageState extends State<NutritionPage> {
       if (location == null) {
         return;
       }
+      final savePath = Platform.isLinux
+          ? '${File(location.path).parent.path}${Platform.pathSeparator}$fileName'
+          : location.path;
 
       await XFile.fromData(
         bytes,
         mimeType: 'application/pdf',
         name: fileName,
-      ).saveTo(location.path);
+      ).saveTo(savePath);
 
-      await _generatedReportStore.add(fileName: fileName, path: location.path);
+      await _generatedReportStore.add(fileName: fileName, path: savePath);
 
       if (mounted) {
         setState(() {
@@ -1204,10 +1329,31 @@ class _NutritionPageState extends State<NutritionPage> {
     }
   }
 
-  String _pdfFileName(DateTime value) {
+  String _pdfFileName(
+    DateTime value, {
+    String? clientName,
+    String? formulationName,
+  }) {
     String two(int number) => number.toString().padLeft(2, '0');
-    return 'relatorio_nutribovinos_${value.year}${two(value.month)}'
+    final parts = [clientName, formulationName]
+        .whereType<String>()
+        .map((name) => name.trim())
+        .where((name) => name.isNotEmpty && name != 'Sem cliente')
+        .map((name) => _sanitizeFileNamePart(name))
+        .where((name) => name.isNotEmpty)
+        .toList(growable: false);
+    final namePart = parts.isEmpty ? '' : '${parts.join('_')}_';
+    return 'relatorio_nutribovinos_$namePart${value.year}${two(value.month)}'
         '${two(value.day)}_${two(value.hour)}${two(value.minute)}.pdf';
+  }
+
+  String _sanitizeFileNamePart(String value) {
+    final sanitized = value
+        .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
+        .replaceAll(RegExp(r'\s+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^[_ .]+|[_ .]+$'), '');
+    return sanitized.isEmpty ? 'formulacao' : sanitized;
   }
 
   void _calculate({bool showValidationError = true}) {
@@ -1251,7 +1397,11 @@ class _NutritionPageState extends State<NutritionPage> {
       'formulationFoodKeys': _formulationFoodKeys.toList(growable: false),
       'mixerFoodKeys': _effectiveMixerFoodKeys.toList(growable: false),
       'mixerSelectedStage': _mixerSelectedStage,
-      'customFoodColumns': _customFoodColumns.map((column) => column.toJson()).toList(),
+      'loadedFormulationId': _loadedFormulationId,
+      'loadedClientName': _loadedClientName,
+      'loadedFormulationName': _loadedFormulationName,
+      'customFoodColumns':
+          _customFoodColumns.map((column) => column.toJson()).toList(),
       'customFoodValues': _buildCustomFoodValues(),
     });
 
@@ -1288,10 +1438,18 @@ class _NutritionPageState extends State<NutritionPage> {
       _applyParameters(parameters);
     }
     _applyMixerSelectedStage(
-      profile['mixerSelectedStage'] ?? (parameters is Map<String, dynamic> ? parameters['mixerSelectedStage'] : null),
+      profile['mixerSelectedStage'] ??
+          (parameters is Map<String, dynamic>
+              ? parameters['mixerSelectedStage']
+              : null),
     );
 
     _formulationFoodKeys.clear();
+    _loadedFormulationId = int.tryParse(
+      profile['loadedFormulationId']?.toString() ?? '',
+    );
+    _loadedClientName = profile['loadedClientName']?.toString();
+    _loadedFormulationName = profile['loadedFormulationName']?.toString();
     if (formulationFoodKeys is List) {
       final catalogKeys = _editableFoods.map((food) => food.key).toSet();
       _formulationFoodKeys.addAll(
@@ -1309,7 +1467,11 @@ class _NutritionPageState extends State<NutritionPage> {
     _setMixerFoodKeys(
       profile['legacyMixerFoodKeys'] ?? mixerFoodKeys,
     );
+    await _restoreSavedFormulationMetadata(formulationFoodKeys);
     _restoringProfile = false;
+    if (_loadedFormulationId != null) {
+      unawaited(_persistProfile());
+    }
     if (!_hasBatchValues(_mixerSelectedStage)) {
       _syncBatchFromFormulation();
     }
@@ -1320,9 +1482,54 @@ class _NutritionPageState extends State<NutritionPage> {
 
     _calculate();
     setState(() {
-      _feedbackMessage = profile.isEmpty ? 'Nenhuma configuração local encontrada.' : 'Configuração local carregada.';
+      _feedbackMessage = profile.isEmpty
+          ? 'Nenhuma configuração local encontrada.'
+          : 'Configuração local carregada.';
       _feedbackIsError = profile.isEmpty;
     });
+  }
+
+  Future<void> _restoreSavedFormulationMetadata(Object? rawFoodKeys) async {
+    try {
+      final formulations = await _formulationRepository.list();
+      SavedFormulation? match;
+      if (_loadedFormulationId != null) {
+        for (final formulation in formulations) {
+          if (formulation.id == _loadedFormulationId) {
+            match = formulation;
+            break;
+          }
+        }
+      }
+
+      if (match == null && rawFoodKeys is List) {
+        final currentKeys = rawFoodKeys.whereType<String>().toSet();
+        if (currentKeys.isNotEmpty) {
+          for (final formulation in formulations) {
+            final savedKeys = formulation.payload['formulationFoodKeys'];
+            if (savedKeys is List &&
+                savedKeys.whereType<String>().toSet().length ==
+                    currentKeys.length &&
+                savedKeys
+                    .whereType<String>()
+                    .toSet()
+                    .containsAll(currentKeys)) {
+              match = formulation;
+              break;
+            }
+          }
+        }
+      }
+
+      if (match != null) {
+        _loadedFormulationId = match.id;
+        _loadedClientName = match.clientName;
+        _loadedFormulationName = match.name;
+      }
+    } on Object {
+      // A local profile must remain usable even if the saved-formulation
+      // database is temporarily unavailable.
+    }
   }
 
   bool _hasBatchValues(int stage) {
@@ -1361,7 +1568,8 @@ class _NutritionPageState extends State<NutritionPage> {
       _controller('${food.key}DietDryMatter').text = '';
       _controller('${food.key}Tdn').text = food.tdnPct;
       _controller('${food.key}Protein').text = food.proteinPct;
-      _controller('${food.key}NnpEquivalentProtein').text = food.nnpEquivalentProteinGKg;
+      _controller('${food.key}NnpEquivalentProtein').text =
+          food.nnpEquivalentProteinGKg;
       _controller('${food.key}RumenProtein').text = food.rumenProteinPct;
       _controller('${food.key}Fiber').text = food.fiberPct;
       _controller('${food.key}EffectiveFiber').text = food.effectiveFiberPct;
@@ -1391,7 +1599,8 @@ class _NutritionPageState extends State<NutritionPage> {
       _controller('${food.key}Mixer2BatchKg').text = '';
       _controller('${food.key}Mixer3BatchKg').text = '';
       for (final column in _customFoodColumns) {
-        _controller(_customFoodControllerKey(food.key, column.key)).text = food.customValues[column.key] ?? '';
+        _controller(_customFoodControllerKey(food.key, column.key)).text =
+            food.customValues[column.key] ?? '';
       }
     }
     _calculate();
@@ -1405,11 +1614,13 @@ class _NutritionPageState extends State<NutritionPage> {
     final initialWeightKg = _requiredDecimal(_initialWeightController.text);
     final finalWeightKg = _requiredDecimal(_finalWeightController.text);
     final dailyGainKg = _requiredDecimal(_dailyGainController.text);
-    final consumptionAdjustmentPct = _optionalPercent(_consumptionAdjustmentController.text) ?? 0;
+    final consumptionAdjustmentPct =
+        _optionalPercent(_consumptionAdjustmentController.text) ?? 0;
     final carcassYieldPct = _requiredDecimal(_carcassYieldController.text);
     final boiMagroPrice = _requiredDecimal(_leanPriceController.text);
     final boiGordoPrice = _requiredDecimal(_fatPriceController.text);
-    final operationalCostPerDay = _requiredDecimal(_operationalCostController.text);
+    final operationalCostPerDay =
+        _requiredDecimal(_operationalCostController.text);
 
     if ([
       initialWeightKg,
@@ -1448,9 +1659,12 @@ class _NutritionPageState extends State<NutritionPage> {
 
   Map<String, Object?> _buildParameters() {
     final parameters = <String, Object?>{
-      'mixer1CapacityKg': _optionalDecimal(_controller('mixer1CapacityKg').text) ?? 0,
-      'mixer2CapacityKg': _optionalDecimal(_controller('mixer2CapacityKg').text) ?? 0,
-      'mixer3CapacityKg': _optionalDecimal(_controller('mixer3CapacityKg').text) ?? 0,
+      'mixer1CapacityKg':
+          _optionalDecimal(_controller('mixer1CapacityKg').text) ?? 0,
+      'mixer2CapacityKg':
+          _optionalDecimal(_controller('mixer2CapacityKg').text) ?? 0,
+      'mixer3CapacityKg':
+          _optionalDecimal(_controller('mixer3CapacityKg').text) ?? 0,
       'mixerSelectedStage': _mixerSelectedStage,
       'mixerFoodKeys': _effectiveMixerFoodKeys.toList(growable: false),
       'legacyMixerFoodKeys': _mixerFoodKeys.toList(growable: false),
@@ -1458,27 +1672,37 @@ class _NutritionPageState extends State<NutritionPage> {
     };
 
     for (final food in _editableFoods) {
-      parameters['${food.key}Price'] = _optionalDecimal(_controller('${food.key}Price').text) ?? 0;
-      parameters['${food.key}DryMatter'] = _optionalPercent(_controller('${food.key}DryMatter').text) ?? 0;
-      parameters['${food.key}DietDryMatter'] = _formulationFoodKeys.contains(food.key)
-          ? _optionalPercent(
-                _controller('${food.key}DietDryMatter').text,
-              ) ??
-              0
-          : 0;
+      parameters['${food.key}Price'] =
+          _optionalDecimal(_controller('${food.key}Price').text) ?? 0;
+      parameters['${food.key}DryMatter'] =
+          _optionalPercent(_controller('${food.key}DryMatter').text) ?? 0;
+      parameters['${food.key}DietDryMatter'] =
+          _formulationFoodKeys.contains(food.key)
+              ? _optionalPercent(
+                    _controller('${food.key}DietDryMatter').text,
+                  ) ??
+                  0
+              : 0;
       for (final suffix in percentCompositionSuffixes) {
-        parameters['${food.key}$suffix'] = _optionalPercent(_controller('${food.key}$suffix').text) ?? 0;
+        parameters['${food.key}$suffix'] =
+            _optionalPercent(_controller('${food.key}$suffix').text) ?? 0;
       }
       for (final suffix in directCompositionSuffixes) {
-        parameters['${food.key}$suffix'] = _optionalDecimal(_controller('${food.key}$suffix').text) ?? 0;
+        parameters['${food.key}$suffix'] =
+            _optionalDecimal(_controller('${food.key}$suffix').text) ?? 0;
       }
       for (var stage = 1; stage <= 3; stage += 1) {
-        parameters['${food.key}Mixer${stage}DailyKg'] = _optionalDecimal(_controller('${food.key}Mixer${stage}DailyKg').text) ?? 0;
-        parameters['${food.key}Mixer${stage}BatchKg'] = _optionalDecimal(_controller('${food.key}Mixer${stage}BatchKg').text) ?? 0;
+        parameters['${food.key}Mixer${stage}DailyKg'] = _optionalDecimal(
+                _controller('${food.key}Mixer${stage}DailyKg').text) ??
+            0;
+        parameters['${food.key}Mixer${stage}BatchKg'] = _optionalDecimal(
+                _controller('${food.key}Mixer${stage}BatchKg').text) ??
+            0;
       }
     }
 
-    parameters['foodKeys'] = _editableFoods.map((food) => food.key).toList(growable: false);
+    parameters['foodKeys'] =
+        _editableFoods.map((food) => food.key).toList(growable: false);
 
     return parameters;
   }
@@ -1535,16 +1759,21 @@ class _NutritionPageState extends State<NutritionPage> {
 
   void _applyParameters(Map<String, dynamic> parameters) {
     for (final entry in parameters.entries) {
-      if (entry.key == 'mixerFoodKeys' || entry.key == 'legacyMixerFoodKeys' || entry.key == 'foodKeys') {
+      if (entry.key == 'mixerFoodKeys' ||
+          entry.key == 'legacyMixerFoodKeys' ||
+          entry.key == 'foodKeys') {
         continue;
       }
-      final value = entry.value is num && _isPercentParameter(entry.key) ? (entry.value as num).toDouble() * 100 : entry.value;
+      final value = entry.value is num && _isPercentParameter(entry.key)
+          ? (entry.value as num).toDouble() * 100
+          : entry.value;
       _controller(entry.key).text = _profileText(value);
     }
   }
 
   bool _isPercentParameter(String key) {
-    return key.endsWith('DryMatter') || percentCompositionSuffixes.any(key.endsWith);
+    return key.endsWith('DryMatter') ||
+        percentCompositionSuffixes.any(key.endsWith);
   }
 
   T? _enumByName<T extends Enum>(List<T> values, Object? name) {

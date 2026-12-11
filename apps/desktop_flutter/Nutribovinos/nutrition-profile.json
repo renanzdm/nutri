@@ -1377,6 +1377,9 @@
     "cottonCake"
   ],
   "mixerSelectedStage": 1,
+  "loadedFormulationId": 4,
+  "loadedClientName": "Teste 1",
+  "loadedFormulationName": "renan",
   "customFoodColumns": [],
   "customFoodValues": {
     "cornSilage": {},
