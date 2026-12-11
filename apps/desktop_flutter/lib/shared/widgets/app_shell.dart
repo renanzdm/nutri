@@ -15,6 +15,7 @@ class AppShell extends StatelessWidget {
     this.onSaveFormulation,
     this.onCheckForUpdates,
     this.updateDownloadProgress,
+    this.appVersion = '1.0.0',
     super.key,
   });
 
@@ -27,6 +28,7 @@ class AppShell extends StatelessWidget {
   final VoidCallback? onSaveFormulation;
   final VoidCallback? onCheckForUpdates;
   final ValueListenable<double?>? updateDownloadProgress;
+  final String appVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +43,7 @@ class AppShell extends StatelessWidget {
             onSaveFormulation: onSaveFormulation,
             onCheckForUpdates: onCheckForUpdates,
             updateDownloadProgress: updateDownloadProgress,
+            appVersion: appVersion,
             onDestinationSelected: (index) {
               if (moduleNavigation) {
                 onModuleSelected?.call(index);
@@ -78,6 +81,7 @@ class _ShellNavigation extends StatelessWidget {
     this.onSaveFormulation,
     this.onCheckForUpdates,
     this.updateDownloadProgress,
+    required this.appVersion,
   });
 
   final int selectedIndex;
@@ -88,6 +92,7 @@ class _ShellNavigation extends StatelessWidget {
   final VoidCallback? onSaveFormulation;
   final VoidCallback? onCheckForUpdates;
   final ValueListenable<double?>? updateDownloadProgress;
+  final String appVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +206,15 @@ class _ShellNavigation extends StatelessWidget {
                 icon: const Icon(Icons.restart_alt),
                 label: const Text('Restaurar padrões'),
                 style: TextButton.styleFrom(foregroundColor: Colors.white),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Versão $appVersion',
+                style: const TextStyle(
+                  color: Colors.white60,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ],
           ),

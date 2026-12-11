@@ -634,25 +634,82 @@ class _MixerStageTable extends StatelessWidget {
     }
     final difference = capacity - total;
     final isOver = difference < -0.0001;
-    final label = isOver
-        ? 'Excedente: ${_formatMixerNumber(-difference, decimals: 1)} kg'
-        : difference.abs() < 0.0001
+    final isComplete = difference.abs() < 0.0001;
+    final color = isOver
+        ? Colors.red.shade700
+        : isComplete
+            ? Colors.green.shade700
+            : Colors.orange.shade800;
+    final progress = (total / capacity).clamp(0.0, 1.0);
+    final headline = isOver
+        ? 'Batelada acima da capacidade'
+        : isComplete
             ? 'Batelada completa'
-            : 'Pendente: ${_formatMixerNumber(difference, decimals: 1)} kg';
+            : 'Ainda falta completar';
+    final detail = isOver
+        ? 'Excedente de ${_formatMixerNumber(-difference, decimals: 1)} kg'
+        : isComplete
+            ? 'Capacidade preenchida corretamente'
+            : '${_formatMixerNumber(difference, decimals: 1)} kg restantes';
     return Align(
-      alignment: Alignment.centerRight,
+      alignment: Alignment.center,
       child: Padding(
-        padding: const EdgeInsets.only(top: 6),
-        child: Text(
-          label,
-          style: TextStyle(
-            color: isOver
-                ? Colors.red.shade700
-                : difference.abs() < 0.0001
-                    ? Colors.green.shade700
-                    : Colors.orange.shade800,
-            fontWeight: FontWeight.w700,
-            fontSize: 12,
+        padding: const EdgeInsets.only(top: 10),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: color.withValues(alpha: 0.28)),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                isOver
+                    ? Icons.warning_amber_rounded
+                    : isComplete
+                        ? Icons.check_circle_outline
+                        : Icons.hourglass_bottom_rounded,
+                color: color,
+                size: 24,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      headline,
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      detail,
+                      style: TextStyle(
+                        color: color,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 7),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(5),
+                      child: LinearProgressIndicator(
+                        value: progress,
+                        minHeight: 7,
+                        backgroundColor: color.withValues(alpha: 0.14),
+                        valueColor: AlwaysStoppedAnimation<Color>(color),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

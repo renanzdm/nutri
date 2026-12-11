@@ -88,6 +88,7 @@ class _NutribovinosAppState extends State<NutribovinosApp> {
                   onCheckForUpdates: () =>
                       _checkForUpdates(context, widget.config),
                   updateDownloadProgress: _updateDownloadProgress,
+                  appVersion: widget.config.appVersion,
                   child: index == 5
                       ? const ReportsPage()
                       : NutritionPage(
