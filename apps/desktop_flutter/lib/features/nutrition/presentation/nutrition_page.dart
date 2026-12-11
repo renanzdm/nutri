@@ -887,6 +887,12 @@ class _NutritionPageState extends State<NutritionPage> {
                           tooltip: 'Escolher cliente',
                           icon: const Icon(Icons.arrow_drop_down),
                           onPressed: () {
+                            // The current client is prefilled when editing a
+                            // formulation. Clear the query so the dropdown
+                            // shows every existing client, not only matches
+                            // for the current one.
+                            controller.clear();
+                            setDialogState(() => clientName = '');
                             if (focusNode.hasFocus) {
                               focusNode.unfocus();
                             }
@@ -1542,6 +1548,12 @@ class _NutritionPageState extends State<NutritionPage> {
   }
 
   void _resetDefaults() {
+    // Defaults represent a new scenario. Do not keep the identity of the
+    // previously loaded formulation, otherwise saving after a reset updates
+    // that formulation instead of creating a new one.
+    _loadedFormulationId = null;
+    _loadedClientName = null;
+    _loadedFormulationName = null;
     _nutritionController
       ..setBreed(NutritionBreed.zebuino)
       ..setPurpose(NutritionPurpose.corte)
