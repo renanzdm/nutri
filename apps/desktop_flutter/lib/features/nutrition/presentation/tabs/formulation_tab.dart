@@ -866,7 +866,7 @@ const _nutritionReferences = [
     valueKey: 'rumenProteinToTdnRatio',
     unit: '%',
     multiplier: 100,
-    finalTarget: _NutritionTarget(min: 0.17),
+    finalTarget: _NutritionTarget(min: 0.12),
   ),
   _NutritionReference(
     label: 'FDN',
