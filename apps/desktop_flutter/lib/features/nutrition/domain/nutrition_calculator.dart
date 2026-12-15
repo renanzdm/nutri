@@ -66,16 +66,27 @@ class NutritionCalculator {
         row.foodKey: row.originalMatterIntakeKgPerDay ?? 0,
     };
     double dailyForStage(String key, int stage) {
-      final entered = _parameterNumber(parameters, '${key}Mixer${stage}DailyKg');
+      final entered =
+          _parameterNumber(parameters, '${key}Mixer${stage}DailyKg');
       if (entered > 0) {
         return entered;
       }
 
-      // The first mixer starts from the formulation when no explicit stage
-      // allocation has been entered. Later mixers contain only their own
+      final batch = batchByStage[stage];
+      final referenceTotal = formulation.originalMatterIntakeKg;
+      if (batch != null &&
+          referenceTotal != null &&
+          referenceTotal > 0 &&
+          batch.totalDryMatterKg > 0) {
+        return referenceTotal * (batch.participationByFood[key] ?? 0);
+      }
+
+      // The first mixer starts from the formulation when no explicit IMO or
+      // batch allocation has been entered. Later mixers contain only their
       // direct inputs; the previous mixer is added as a separate source below.
       return stage == 1 ? referenceByFood[key] ?? 0 : 0;
     }
+
     final allocations = _mixerFoodKeys(parameters)
         .map(
           (key) => MixerFoodAllocation(

@@ -91,13 +91,14 @@ void main() {
         containsAll(['cornGrain', 'cornSilage']));
   });
 
-  test('calculates each mixer stage independently of the formulation stage', () {
+  test('calculates each mixer stage independently of the formulation stage',
+      () {
     final first = calculator.calculate(
       _referenceInput(
         overrides: {
           'mixerFoodKeys': ['cornGrain', 'cornSilage'],
-          'cornGrainMixer2BatchKg': 900,
-          'cornSilageMixer2BatchKg': 100,
+          'cornGrainMixer2DailyKg': 9,
+          'cornSilageMixer2DailyKg': 1,
         },
       ),
     );
@@ -105,21 +106,25 @@ void main() {
       _referenceInput(
         overrides: {
           'mixerFoodKeys': ['cornGrain', 'cornSilage'],
-          'cornGrainMixer2BatchKg': 100,
-          'cornSilageMixer2BatchKg': 900,
+          'cornGrainMixer2DailyKg': 1,
+          'cornSilageMixer2DailyKg': 9,
         },
       ),
     );
 
     double stage2DailyKg(MixerSnapshot snapshot, String foodKey) {
-      return snapshot.mixer.stage2.rows
+      return snapshot.stage2.rows
           .firstWhere((row) => row.key == foodKey)
           .dailyKg;
     }
 
     expect(
-      stage2DailyKg(first.snapshot, 'cornGrain'),
-      isNot(closeTo(stage2DailyKg(second.snapshot, 'cornGrain'), 1e-9)),
+      stage2DailyKg(first.snapshot.mixer, 'cornGrain'),
+      closeTo(9, 1e-9),
+    );
+    expect(
+      stage2DailyKg(second.snapshot.mixer, 'cornGrain'),
+      closeTo(1, 1e-9),
     );
   });
 
@@ -141,7 +146,7 @@ void main() {
     expect(batch.invalidDryMatterFoodKeys, isEmpty);
   });
 
-  test('does not infer IMO from a batch before formulation is updated', () {
+  test('calculates IMO from each mixer batch when no IMO is entered', () {
     final snapshot = calculator
         .calculate(
           _referenceInput(
@@ -155,12 +160,15 @@ void main() {
         )
         .snapshot;
 
-    expect(
-      snapshot.mixer.allocations
-          .every((allocation) => allocation.stage3DailyKg == 0),
-      isTrue,
+    final silage = snapshot.mixer.allocations.firstWhere(
+      (allocation) => allocation.foodKey == 'cornSilage',
     );
-    expect(snapshot.mixer.stage3.totalDailyKg, 0);
+    final grain = snapshot.mixer.allocations.firstWhere(
+      (allocation) => allocation.foodKey == 'cornGrain',
+    );
+    expect(silage.stage3DailyKg, greaterThan(0));
+    expect(grain.stage3DailyKg, greaterThan(0));
+    expect(snapshot.mixer.stage3.totalDailyKg, greaterThan(0));
   });
 
   test('gets the same formulation values when the flow starts from the mixer',

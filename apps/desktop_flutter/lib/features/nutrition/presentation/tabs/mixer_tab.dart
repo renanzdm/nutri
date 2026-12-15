@@ -408,9 +408,8 @@ class _MixerStageTable extends StatelessWidget {
               (formulationRows[food.key]?.originalMatterIntakeKgPerDay ?? 0),
         );
     final enteredBatchTotal = _enteredBatchTotal();
-    final batchTotal = enteredBatchTotal > 0
-        ? enteredBatchTotal
-        : stage?.batchTotalKg ?? 0;
+    final batchTotal =
+        enteredBatchTotal > 0 ? enteredBatchTotal : stage?.batchTotalKg ?? 0;
 
     return SizedBox(
       width: _tableWidth,
@@ -501,17 +500,11 @@ class _MixerStageTable extends StatelessWidget {
     final dailyKg = _stageDailyAllocation(food.key, allocation);
     final dailyController =
         controllerFor('${food.key}Mixer${stageNumber}DailyKg');
-    final enteredDailyKg = _parseMixerNumber(dailyController.text);
-    final displayedDailyKg = dailyController.text.trim().isEmpty
-        ? dailyKg
-        : enteredDailyKg;
     final batchController =
         controllerFor('${food.key}Mixer${stageNumber}BatchKg');
     final enteredBatchKg = _parseMixerNumber(batchController.text);
-    final calculatedBatchKg = stage?.rows
-        .where((row) => row.key == food.key)
-        .firstOrNull
-        ?.batchKg;
+    final calculatedBatchKg =
+        stage?.rows.where((row) => row.key == food.key).firstOrNull?.batchKg;
     final batchKg = batchController.text.trim().isEmpty
         ? calculatedBatchKg ?? 0
         : enteredBatchKg;
@@ -527,20 +520,18 @@ class _MixerStageTable extends StatelessWidget {
         _MixerCellData(text: food.name, width: _foodWidth),
         _MixerCellData(
           width: _dailyWidth,
-          child: _MixerBatchField(
-            value: displayedDailyKg,
-            onChanged: (value) {
-              dailyController.text = _formatMixerNumber(value, decimals: 3);
-            },
+          child: _MixerEditableNumberField(
+            controller: dailyController,
+            fallbackValue: dailyKg,
+            decimals: 3,
           ),
         ),
         _MixerCellData(
           width: _batchWidth,
-          child: _MixerBatchField(
-            value: batchKg,
-            onChanged: (value) {
-              batchController.text = _formatMixerNumber(value, decimals: 3);
-            },
+          child: _MixerEditableNumberField(
+            controller: batchController,
+            fallbackValue: batchKg,
+            decimals: 3,
           ),
         ),
         _MixerCellData(
@@ -970,22 +961,23 @@ class _MixerBodyCell extends StatelessWidget {
   }
 }
 
-class _MixerBatchField extends StatefulWidget {
-  const _MixerBatchField({
-    required this.value,
-    required this.onChanged,
-    this.readOnly = false,
+class _MixerEditableNumberField extends StatefulWidget {
+  const _MixerEditableNumberField({
+    required this.controller,
+    required this.fallbackValue,
+    required this.decimals,
   });
 
-  final double? value;
-  final ValueChanged<double> onChanged;
-  final bool readOnly;
+  final TextEditingController controller;
+  final double? fallbackValue;
+  final int decimals;
 
   @override
-  State<_MixerBatchField> createState() => _MixerBatchFieldState();
+  State<_MixerEditableNumberField> createState() =>
+      _MixerEditableNumberFieldState();
 }
 
-class _MixerBatchFieldState extends State<_MixerBatchField> {
+class _MixerEditableNumberFieldState extends State<_MixerEditableNumberField> {
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
 
@@ -993,31 +985,62 @@ class _MixerBatchFieldState extends State<_MixerBatchField> {
   void initState() {
     super.initState();
     _controller = TextEditingController(
-      text: _formatMixerNumber(widget.value, decimals: 1),
+      text: _displayValue(),
     );
     _focusNode = FocusNode();
+    _focusNode.addListener(_handleFocusChange);
   }
 
   @override
-  void didUpdateWidget(covariant _MixerBatchField oldWidget) {
+  void didUpdateWidget(covariant _MixerEditableNumberField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.value != widget.value && !_focusNode.hasFocus) {
-      _controller.text = _formatMixerNumber(widget.value, decimals: 1);
+    if (!_focusNode.hasFocus) {
+      _syncFromSource();
+    }
+  }
+
+  String _displayValue() {
+    final source = widget.controller.text.trim();
+    return source.isNotEmpty
+        ? source
+        : _formatMixerNumber(widget.fallbackValue, decimals: widget.decimals);
+  }
+
+  void _syncFromSource() {
+    final nextValue = _displayValue();
+    if (_controller.text != nextValue) {
+      _controller.value = TextEditingValue(
+        text: nextValue,
+        selection: TextSelection.collapsed(offset: nextValue.length),
+      );
+    }
+  }
+
+  void _handleFocusChange() {
+    if (!_focusNode.hasFocus) {
+      _syncFromSource();
+    }
+  }
+
+  void _selectValueForEditing() {
+    _controller.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _controller.text.length,
+    );
+  }
+
+  void _writeToSource() {
+    if (widget.controller.text != _controller.text) {
+      widget.controller.value = _controller.value;
     }
   }
 
   @override
   void dispose() {
+    _focusNode.removeListener(_handleFocusChange);
     _controller.dispose();
     _focusNode.dispose();
     super.dispose();
-  }
-
-  void _commit() {
-    final value = _parseMixerNumber(_controller.text);
-    if (value >= 0) {
-      widget.onChanged(value);
-    }
   }
 
   @override
@@ -1025,17 +1048,13 @@ class _MixerBatchFieldState extends State<_MixerBatchField> {
     return TextField(
       controller: _controller,
       focusNode: _focusNode,
-      readOnly: widget.readOnly,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textAlign: TextAlign.center,
       style: const TextStyle(fontSize: 12, color: AppTheme.foreground),
-      onChanged: (text) {
-        if (text.trim().isNotEmpty) {
-          _commit();
-        }
-      },
-      onSubmitted: (_) => _commit(),
-      onEditingComplete: _commit,
+      onTap: _selectValueForEditing,
+      onChanged: (_) => _writeToSource(),
+      onSubmitted: (_) => _writeToSource(),
+      onEditingComplete: _writeToSource,
       decoration: const InputDecoration(
         isDense: true,
         filled: true,

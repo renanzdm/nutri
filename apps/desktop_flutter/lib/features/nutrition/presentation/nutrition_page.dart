@@ -581,6 +581,11 @@ class _NutritionPageState extends State<NutritionPage> {
   void _onParameterChanged(String key) {
     final isParticipation = key.endsWith('DietDryMatter');
     final isCapacity = RegExp(r'^mixer[123]CapacityKg$').hasMatch(key);
+    final batchMatch = RegExp(r'^(.+)Mixer([123])BatchKg$').firstMatch(key);
+
+    if (batchMatch != null) {
+      _clearMixerDailyOverrides(int.parse(batchMatch.group(2)!));
+    }
 
     if (isParticipation || isCapacity) {
       _syncBatchFromFormulation();
@@ -708,9 +713,9 @@ class _NutritionPageState extends State<NutritionPage> {
     }
   }
 
-  void _syncFormulationFromBatch() {
+  bool _syncFormulationFromBatch() {
     if (_catalogLoading || _restoringProfile || _formulationFoodKeys.isEmpty) {
-      return;
+      return false;
     }
     final selectedStage = switch (_mixerFormulationStage) {
       1 => _result?.snapshot.mixer.stage1,
@@ -730,7 +735,8 @@ class _NutritionPageState extends State<NutritionPage> {
           batchKg: _optionalDecimal(
                 controller.text,
               ) ??
-              calculatedBatchKg ?? 0,
+              calculatedBatchKg ??
+              0,
           dryMatterPct: _effectiveDryMatterPercent(foodKey),
         );
       },
@@ -743,7 +749,7 @@ class _NutritionPageState extends State<NutritionPage> {
           0,
     );
     if (calculation.totalDryMatterKg <= 0) {
-      return;
+      return false;
     }
 
     _syncingFormulationAndMixer = true;
@@ -756,11 +762,35 @@ class _NutritionPageState extends State<NutritionPage> {
     } finally {
       _syncingFormulationAndMixer = false;
     }
+    return true;
   }
 
   void _applyBatchToFormulation() {
-    _syncFormulationFromBatch();
+    _clearMixerDailyOverrides(_mixerFormulationStage);
+    final updated = _syncFormulationFromBatch();
     _calculate(showValidationError: false);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _feedbackMessage = updated
+          ? 'Formulação atualizada a partir da batelada do misturador '
+              '$_mixerFormulationStage.'
+          : 'Não foi possível atualizar: informe uma batelada válida e a '
+              'matéria seca dos alimentos.';
+      _feedbackIsError = !updated;
+    });
+  }
+
+  void _clearMixerDailyOverrides(int stage) {
+    _syncingFormulationAndMixer = true;
+    try {
+      for (final food in _editableFoods) {
+        _controller('${food.key}Mixer${stage}DailyKg').clear();
+      }
+    } finally {
+      _syncingFormulationAndMixer = false;
+    }
   }
 
   String _formatSyncNumber(double value) {
