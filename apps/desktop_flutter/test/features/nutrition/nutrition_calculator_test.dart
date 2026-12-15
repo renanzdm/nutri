@@ -4,6 +4,7 @@ import 'package:nutribovinos_desktop/features/nutrition/domain/editable_food.dar
 import 'package:nutribovinos_desktop/features/nutrition/domain/mixer_batch_calculator.dart';
 import 'package:nutribovinos_desktop/features/nutrition/domain/nutrition_calculator.dart';
 import 'package:nutribovinos_desktop/features/nutrition/domain/nutrition_inputs.dart';
+import 'package:nutribovinos_desktop/features/nutrition/domain/nutrition_snapshot.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -90,57 +91,76 @@ void main() {
         containsAll(['cornGrain', 'cornSilage']));
   });
 
-  test('round-trips formulation participation through an as-fed batch', () {
-    const capacityKg = 1000.0;
-    final source = _referenceInput(
-      overrides: {
-        'mixerSelectedStage': 3,
-        'mixer3CapacityKg': capacityKg,
-      },
+  test('calculates each mixer stage independently of the formulation stage', () {
+    final first = calculator.calculate(
+      _referenceInput(
+        overrides: {
+          'mixerFoodKeys': ['cornGrain', 'cornSilage'],
+          'cornGrainMixer2BatchKg': 900,
+          'cornSilageMixer2BatchKg': 100,
+        },
+      ),
     );
-    final sourceSnapshot = calculator.calculate(source).snapshot;
-    final sourceSilage = sourceSnapshot.formulation.foodRows
-        .firstWhere((row) => row.foodKey == 'cornSilage')
-        .originalMatterIntakeKgPerDay!;
-    final sourceGrain = sourceSnapshot.formulation.foodRows
-        .firstWhere((row) => row.foodKey == 'cornGrain')
-        .originalMatterIntakeKgPerDay!;
-    final sourceTotal = sourceSilage + sourceGrain;
-    final batchSilage = capacityKg * sourceSilage / sourceTotal;
-    final batchGrain = capacityKg * sourceGrain / sourceTotal;
+    final second = calculator.calculate(
+      _referenceInput(
+        overrides: {
+          'mixerFoodKeys': ['cornGrain', 'cornSilage'],
+          'cornGrainMixer2BatchKg': 100,
+          'cornSilageMixer2BatchKg': 900,
+        },
+      ),
+    );
 
-    final reversed = calculator
+    double stage2DailyKg(MixerSnapshot snapshot, String foodKey) {
+      return snapshot.mixer.stage2.rows
+          .firstWhere((row) => row.key == foodKey)
+          .dailyKg;
+    }
+
+    expect(
+      stage2DailyKg(first.snapshot, 'cornGrain'),
+      isNot(closeTo(stage2DailyKg(second.snapshot, 'cornGrain'), 1e-9)),
+    );
+  });
+
+  test('uses one percent dry matter when a food dry matter is zero', () {
+    final result = calculator.calculate(
+      _referenceInput(
+        overrides: {
+          'mixerSelectedStage': 2,
+          'mixerFoodKeys': ['cornGrain'],
+          'cornGrainDryMatter': 0,
+          'cornGrainMixer2BatchKg': 500,
+        },
+      ),
+    );
+
+    final batch = result.snapshot.mixer.selectedBatch;
+    expect(batch, isNotNull);
+    expect(batch!.totalDryMatterKg, closeTo(5, 1e-9));
+    expect(batch.invalidDryMatterFoodKeys, isEmpty);
+  });
+
+  test('does not infer IMO from a batch before formulation is updated', () {
+    final snapshot = calculator
         .calculate(
           _referenceInput(
             overrides: {
               'mixerSelectedStage': 3,
-              'mixer3CapacityKg': capacityKg,
-              'cornSilageMixer3BatchKg': batchSilage,
-              'cornGrainMixer3BatchKg': batchGrain,
+              'mixer3CapacityKg': 1000,
+              'cornSilageMixer3BatchKg': 400,
+              'cornGrainMixer3BatchKg': 600,
             },
           ),
         )
         .snapshot;
 
-    final silageAllocation = reversed.mixer.allocations
-        .firstWhere((row) => row.foodKey == 'cornSilage');
-    final grainAllocation = reversed.mixer.allocations
-        .firstWhere((row) => row.foodKey == 'cornGrain');
-    expect(silageAllocation.stage3DailyKg, closeTo(sourceSilage, 1e-10));
-    expect(grainAllocation.stage3DailyKg, closeTo(sourceGrain, 1e-10));
     expect(
-      reversed.mixer.stage3.rows
-          .firstWhere((row) => row.key == 'cornSilage')
-          .batchKg,
-      closeTo(batchSilage, 1e-10),
+      snapshot.mixer.allocations
+          .every((allocation) => allocation.stage3DailyKg == 0),
+      isTrue,
     );
-    expect(
-      reversed.mixer.stage3.rows
-          .firstWhere((row) => row.key == 'cornGrain')
-          .batchKg,
-      closeTo(batchGrain, 1e-10),
-    );
-    expect(reversed.mixer.stage3.batchTotalKg, closeTo(capacityKg, 1e-10));
+    expect(snapshot.mixer.stage3.totalDailyKg, 0);
   });
 
   test('gets the same formulation values when the flow starts from the mixer',
@@ -238,7 +258,7 @@ void main() {
     }
   });
 
-  test('uses the selected stage only for reverse batch allocation', () {
+  test('keeps each stage IMO independent from its batch inputs', () {
     final mixer = calculator
         .calculate(
           _referenceInput(
@@ -261,17 +281,12 @@ void main() {
         0,
         (sum, allocation) => sum + allocation.stage2DailyKg,
       ),
-      closeTo(mixer.referenceOriginalMatterKg!, 1e-10),
+      0,
     );
+    expect(mixer.stage2.totalDailyKg, 2);
     expect(
-      mixer.stage2.totalDailyKg,
-      closeTo(mixer.referenceOriginalMatterKg! + 2, 1e-10),
-    );
-    expect(
-      mixer.stage2.rows
-          .where((row) => !row.isPreviousMix)
-          .fold<double>(0, (sum, row) => sum + row.batchKg),
-      closeTo(800, 1e-10),
+      mixer.stage2.rows.firstWhere((row) => row.key == 'mixer1').batchKg,
+      800,
     );
   });
 

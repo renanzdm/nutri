@@ -36,45 +36,46 @@ class NutritionCalculator {
     FormulationSnapshot formulation,
   ) {
     final parameters = input.parameters;
-    final selectedStageValue = _parameterNumber(
+    final formulationStageValue = _parameterNumber(
       parameters,
-      'mixerSelectedStage',
+      parameters.containsKey('mixerFormulationStage')
+          ? 'mixerFormulationStage'
+          : 'mixerSelectedStage',
     ).round();
-    final selectedStage = selectedStageValue < 1
+    final formulationStage = formulationStageValue < 1
         ? 1
-        : selectedStageValue > 3
+        : formulationStageValue > 3
             ? 3
-            : selectedStageValue;
-    final selectedBatch = _calculateSelectedBatch(
-      parameters,
-      selectedStage,
-    );
-    final selectedBatchKgByFood = <String, double>{
-      for (final key in _mixerFoodKeys(parameters))
-        key: _nonNegativeParameterNumber(
-          parameters,
-          '${key}Mixer${selectedStage}BatchKg',
-        ),
+            : formulationStageValue;
+    final batchByStage = <int, MixerBatchCalculation?>{
+      for (var stage = 1; stage <= 3; stage += 1)
+        stage: _calculateBatch(parameters, stage),
     };
-    final selectedBatchTotalKg = selectedBatchKgByFood.values.fold<double>(
-      0,
-      (sum, value) => sum + value,
-    );
-    double dailyForStage(String key, int stage) {
-      if (stage == selectedStage &&
-          selectedBatchTotalKg > 0 &&
-          formulation.originalMatterIntakeKg != null) {
-        return formulation.originalMatterIntakeKg! *
-            (selectedBatchKgByFood[key] ?? 0) /
-            selectedBatchTotalKg;
-      }
-      return _parameterNumber(parameters, '${key}Mixer${stage}DailyKg');
-    }
-
+    final batchKgByStage = <int, Map<String, double>>{
+      for (var stage = 1; stage <= 3; stage += 1)
+        stage: {
+          for (final key in _mixerFoodKeys(parameters))
+            key: _nonNegativeParameterNumber(
+              parameters,
+              '${key}Mixer${stage}BatchKg',
+            ),
+        },
+    };
     final referenceByFood = <String, double>{
       for (final row in formulation.foodRows)
         row.foodKey: row.originalMatterIntakeKgPerDay ?? 0,
     };
+    double dailyForStage(String key, int stage) {
+      final entered = _parameterNumber(parameters, '${key}Mixer${stage}DailyKg');
+      if (entered > 0) {
+        return entered;
+      }
+
+      // The first mixer starts from the formulation when no explicit stage
+      // allocation has been entered. Later mixers contain only their own
+      // direct inputs; the previous mixer is added as a separate source below.
+      return stage == 1 ? referenceByFood[key] ?? 0 : 0;
+    }
     final allocations = _mixerFoodKeys(parameters)
         .map(
           (key) => MixerFoodAllocation(
@@ -110,8 +111,8 @@ class NutritionCalculator {
       name: 'Misturador 1 (concentrado)',
       capacityKg: _parameterNumber(parameters, 'mixer1CapacityKg'),
       sources: directSources(1),
-      explicitBatchKg: selectedStage == 1 && selectedBatch != null
-          ? selectedBatchKgByFood
+      explicitBatchKg: batchByStage[1] != null
+          ? batchKgByStage[1]!
           : const <String, double>{},
     );
     final stage2 = _buildMixerStage(
@@ -127,9 +128,10 @@ class NutritionCalculator {
             isPreviousMix: true,
           ),
       ],
-      explicitBatchKg: selectedStage == 2 && selectedBatch != null
-          ? selectedBatchKgByFood
-          : const <String, double>{},
+      explicitBatchKg: {
+        if (batchByStage[2] != null) ...batchKgByStage[2]!,
+        if (stage1.batchTotalKg > 0) 'mixer1': stage1.batchTotalKg,
+      },
     );
     final stage3 = _buildMixerStage(
       name: 'Misturador 3',
@@ -144,9 +146,10 @@ class NutritionCalculator {
             isPreviousMix: true,
           ),
       ],
-      explicitBatchKg: selectedStage == 3 && selectedBatch != null
-          ? selectedBatchKgByFood
-          : const <String, double>{},
+      explicitBatchKg: {
+        if (batchByStage[3] != null) ...batchKgByStage[3]!,
+        if (stage2.batchTotalKg > 0) 'mixer2': stage2.batchTotalKg,
+      },
     );
     final directIngredientsTotalKg = allocations.fold<double>(
       0,
@@ -163,12 +166,12 @@ class NutritionCalculator {
       stage1: stage1,
       stage2: stage2,
       stage3: stage3,
-      selectedStage: selectedStage,
-      selectedBatch: selectedBatch,
+      selectedStage: formulationStage,
+      selectedBatch: batchByStage[formulationStage],
     );
   }
 
-  MixerBatchCalculation? _calculateSelectedBatch(
+  MixerBatchCalculation? _calculateBatch(
     Map<String, Object?> parameters,
     int stage,
   ) {
@@ -187,7 +190,7 @@ class NutritionCalculator {
       (key) => MixerBatchFoodInput(
         foodKey: key,
         batchKg: _parameterNumber(parameters, '${key}${prefix}'),
-        dryMatterPct: _parameterNumber(parameters, '${key}DryMatter') * 100,
+        dryMatterPct: _effectiveDryMatterPercent(parameters, key),
       ),
     );
     return const MixerBatchCalculator().calculate(
@@ -799,6 +802,14 @@ class NutritionCalculator {
     final value = parameters[key];
 
     return _numberFromValue(value);
+  }
+
+  double _effectiveDryMatterPercent(
+    Map<String, Object?> parameters,
+    String foodKey,
+  ) {
+    final value = _parameterNumber(parameters, '${foodKey}DryMatter');
+    return value > 0 ? value * 100 : 1;
   }
 
   double _nonNegativeParameterNumber(

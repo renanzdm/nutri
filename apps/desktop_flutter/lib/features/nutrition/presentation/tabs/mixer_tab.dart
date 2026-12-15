@@ -36,8 +36,23 @@ extension _MixerTabBuilder on _NutritionPageState {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              const Text('Etapa editável:'),
+              const Text('Etapa que atualiza a formulação:'),
               const SizedBox(width: 8),
+              DropdownButton<int>(
+                value: _mixerFormulationStage,
+                items: const [
+                  DropdownMenuItem(value: 1, child: Text('Misturador 1')),
+                  DropdownMenuItem(value: 2, child: Text('Misturador 2')),
+                  DropdownMenuItem(value: 3, child: Text('Misturador 3')),
+                ],
+                onChanged: (stage) {
+                  if (stage == null || stage == _mixerFormulationStage) {
+                    return;
+                  }
+                  setState(() => _mixerFormulationStage = stage);
+                },
+              ),
+              const SizedBox(width: 12),
               FilledButton.icon(
                 onPressed: _applyBatchToFormulation,
                 icon: const Icon(Icons.sync_alt),
@@ -64,7 +79,6 @@ extension _MixerTabBuilder on _NutritionPageState {
               allocations: allocations,
               mixer: mixer,
               controllerFor: (key) => _controller(key),
-              selectedStage: _mixerSelectedStage,
             ),
         ],
       ),
@@ -118,7 +132,6 @@ class _MixerSpreadsheetLayout extends StatefulWidget {
     required this.allocations,
     required this.mixer,
     required this.controllerFor,
-    required this.selectedStage,
   });
 
   final List<EditableFood> foods;
@@ -126,7 +139,6 @@ class _MixerSpreadsheetLayout extends StatefulWidget {
   final Map<String, MixerFoodAllocation> allocations;
   final MixerSnapshot? mixer;
   final TextEditingController Function(String key) controllerFor;
-  final int selectedStage;
 
   @override
   State<_MixerSpreadsheetLayout> createState() =>
@@ -182,7 +194,6 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
               capacityController: widget.controllerFor('mixer1CapacityKg'),
               controllerFor: widget.controllerFor,
               rowHeight: _rowHeight,
-              selectedStage: widget.selectedStage,
             ),
             const SizedBox(width: _gap),
             _MixerStageTable(
@@ -196,12 +207,12 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
                 _PreviousMixerData(
                   label: 'Misturador 1',
                   dailyKg: widget.mixer?.stage1.totalDailyKg ?? 0,
+                  batchKg: widget.mixer?.stage1.batchTotalKg ?? 0,
                 ),
               ],
               capacityController: widget.controllerFor('mixer2CapacityKg'),
               controllerFor: widget.controllerFor,
               rowHeight: _rowHeight,
-              selectedStage: widget.selectedStage,
             ),
             const SizedBox(width: _gap),
             _MixerStageTable(
@@ -215,12 +226,12 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
                 _PreviousMixerData(
                   label: 'Misturador 2',
                   dailyKg: widget.mixer?.stage2.totalDailyKg ?? 0,
+                  batchKg: widget.mixer?.stage2.batchTotalKg ?? 0,
                 ),
               ],
               capacityController: widget.controllerFor('mixer3CapacityKg'),
               controllerFor: widget.controllerFor,
               rowHeight: _rowHeight,
-              selectedStage: widget.selectedStage,
             ),
           ],
         ),
@@ -364,7 +375,6 @@ class _MixerStageTable extends StatelessWidget {
     required this.capacityController,
     required this.controllerFor,
     required this.rowHeight,
-    required this.selectedStage,
   });
 
   final String title;
@@ -377,7 +387,6 @@ class _MixerStageTable extends StatelessWidget {
   final TextEditingController capacityController;
   final TextEditingController Function(String key) controllerFor;
   final double rowHeight;
-  final int selectedStage;
 
   static const _foodWidth = 228.0;
   static const _dailyWidth = 146.0;
@@ -389,18 +398,19 @@ class _MixerStageTable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isSelectedStage = stageNumber == selectedStage;
     final capacity =
         stage?.capacityKg ?? _parseMixerNumber(capacityController.text);
-    final dailyTotal = isSelectedStage
-        ? foods.fold<double>(
-            0,
-            (sum, food) =>
-                sum +
-                (formulationRows[food.key]?.originalMatterIntakeKgPerDay ?? 0),
-          )
-        : stage?.totalDailyKg ?? 0;
-    final batchTotal = isSelectedStage ? _enteredBatchTotal() : capacity;
+    final dailyTotal = stage?.totalDailyKg ??
+        foods.fold<double>(
+          0,
+          (sum, food) =>
+              sum +
+              (formulationRows[food.key]?.originalMatterIntakeKgPerDay ?? 0),
+        );
+    final enteredBatchTotal = _enteredBatchTotal();
+    final batchTotal = enteredBatchTotal > 0
+        ? enteredBatchTotal
+        : stage?.batchTotalKg ?? 0;
 
     return SizedBox(
       width: _tableWidth,
@@ -432,7 +442,6 @@ class _MixerStageTable extends StatelessWidget {
               index: index,
               capacity: capacity,
               dailyTotal: dailyTotal,
-              isSelectedStage: isSelectedStage,
             ),
           if (stageNumber == 1)
             const _MixerSpacerRow(
@@ -476,7 +485,7 @@ class _MixerStageTable extends StatelessWidget {
               ),
             ],
           ),
-          if (isSelectedStage) _buildBatchStatus(batchTotal, capacity),
+          _buildBatchStatus(enteredBatchTotal, capacity),
         ],
       ),
     );
@@ -487,31 +496,29 @@ class _MixerStageTable extends StatelessWidget {
     required int index,
     required double capacity,
     required double dailyTotal,
-    required bool isSelectedStage,
   }) {
     final allocation = allocations[food.key];
-    final dailyKg = isSelectedStage
-        ? formulationRows[food.key]?.originalMatterIntakeKgPerDay ?? 0
-        : _dailyAllocation(allocation);
-    final hasParticipation =
-        _parseMixerNumber(controllerFor('${food.key}DietDryMatter').text) > 0;
-    final batchKg = isSelectedStage
-        ? _parseMixerNumber(
-            controllerFor('${food.key}Mixer${stageNumber}BatchKg').text,
-          )
-        : dailyTotal > 0
-            ? dailyKg / dailyTotal * capacity
-            : null;
-    final batchTotal = isSelectedStage
-        ? _enteredBatchTotal()
-        : dailyTotal > 0
-            ? capacity
-            : 0.0;
-    final share = batchKg == null || batchTotal == 0
+    final dailyKg = _stageDailyAllocation(food.key, allocation);
+    final dailyController =
+        controllerFor('${food.key}Mixer${stageNumber}DailyKg');
+    final enteredDailyKg = _parseMixerNumber(dailyController.text);
+    final displayedDailyKg = dailyController.text.trim().isEmpty
+        ? dailyKg
+        : enteredDailyKg;
+    final batchController =
+        controllerFor('${food.key}Mixer${stageNumber}BatchKg');
+    final enteredBatchKg = _parseMixerNumber(batchController.text);
+    final calculatedBatchKg = stage?.rows
+        .where((row) => row.key == food.key)
+        .firstOrNull
+        ?.batchKg;
+    final batchKg = batchController.text.trim().isEmpty
+        ? calculatedBatchKg ?? 0
+        : enteredBatchKg;
+    final batchTotal = _enteredOrCalculatedBatchTotal();
+    final share = batchTotal == 0
         ? null
-        : isSelectedStage
-            ? batchKg / (capacity == 0 ? batchTotal : capacity)
-            : batchKg / batchTotal;
+        : batchKg / (capacity == 0 ? batchTotal : capacity);
 
     return _MixerGridDataRow(
       height: rowHeight,
@@ -520,42 +527,21 @@ class _MixerStageTable extends StatelessWidget {
         _MixerCellData(text: food.name, width: _foodWidth),
         _MixerCellData(
           width: _dailyWidth,
-          child: isSelectedStage
-              ? Text(
-                  _formatMixerNumber(dailyKg, decimals: 3),
-                  textAlign: TextAlign.center,
-                )
-              : _MixerInputField(
-                  controller: controllerFor(
-                    '${food.key}Mixer${stageNumber}DailyKg',
-                  ),
-                  readOnly: stageNumber != 1,
-                ),
+          child: _MixerBatchField(
+            value: displayedDailyKg,
+            onChanged: (value) {
+              dailyController.text = _formatMixerNumber(value, decimals: 3);
+            },
+          ),
         ),
         _MixerCellData(
           width: _batchWidth,
-          child: isSelectedStage
-              ? _MixerInputField(
-                  controller: controllerFor(
-                    '${food.key}Mixer${stageNumber}BatchKg',
-                  ),
-                  readOnly: !hasParticipation,
-                )
-              : _MixerBatchField(
-                  value: batchKg,
-                  readOnly: stageNumber != 1,
-                  onChanged: (value) {
-                    if (stageNumber != 1) {
-                      return;
-                    }
-                    if (capacity <= 0 || dailyTotal <= 0) {
-                      return;
-                    }
-                    final dailyKg = value / capacity * dailyTotal;
-                    controllerFor('${food.key}Mixer${stageNumber}DailyKg')
-                        .text = _formatMixerNumber(dailyKg, decimals: 3);
-                  },
-                ),
+          child: _MixerBatchField(
+            value: batchKg,
+            onChanged: (value) {
+              batchController.text = _formatMixerNumber(value, decimals: 3);
+            },
+          ),
         ),
         _MixerCellData(
           text: _formatMixerPercent(share),
@@ -571,9 +557,12 @@ class _MixerStageTable extends StatelessWidget {
     required double capacity,
     required double dailyTotal,
   }) {
-    final batchKg =
-        dailyTotal > 0 ? previous.dailyKg / dailyTotal * capacity : null;
-    final batchTotal = dailyTotal > 0 ? capacity : 0.0;
+    final batchKg = previous.batchKg > 0
+        ? previous.batchKg
+        : dailyTotal > 0
+            ? previous.dailyKg / dailyTotal * capacity
+            : null;
+    final batchTotal = capacity;
     final share =
         batchKg == null || batchTotal == 0 ? null : batchKg / batchTotal;
 
@@ -617,6 +606,14 @@ class _MixerStageTable extends StatelessWidget {
     };
   }
 
+  double _stageDailyAllocation(
+    String foodKey,
+    MixerFoodAllocation? allocation,
+  ) {
+    final row = stage?.rows.where((row) => row.key == foodKey).firstOrNull;
+    return row?.dailyKg ?? _dailyAllocation(allocation);
+  }
+
   double _enteredBatchTotal() {
     return foods.fold<double>(
       0,
@@ -626,6 +623,14 @@ class _MixerStageTable extends StatelessWidget {
             controllerFor('${food.key}Mixer${stageNumber}BatchKg').text,
           ),
     );
+  }
+
+  double _enteredOrCalculatedBatchTotal() {
+    final entered = _enteredBatchTotal();
+    if (entered > 0) {
+      return entered;
+    }
+    return stage?.batchTotalKg ?? 0;
   }
 
   Widget _buildBatchStatus(double total, double capacity) {
@@ -718,10 +723,15 @@ class _MixerStageTable extends StatelessWidget {
 }
 
 class _PreviousMixerData {
-  const _PreviousMixerData({required this.label, required this.dailyKg});
+  const _PreviousMixerData({
+    required this.label,
+    required this.dailyKg,
+    required this.batchKg,
+  });
 
   final String label;
   final double dailyKg;
+  final double batchKg;
 }
 
 class _MixerTitleRow extends StatelessWidget {
@@ -955,42 +965,6 @@ class _MixerBodyCell extends StatelessWidget {
           fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
           color: AppTheme.foreground,
         ),
-      ),
-    );
-  }
-}
-
-class _MixerInputField extends StatelessWidget {
-  const _MixerInputField({required this.controller, this.readOnly = false});
-
-  final TextEditingController controller;
-  final bool readOnly;
-
-  @override
-  Widget build(BuildContext context) {
-    return TextField(
-      controller: controller,
-      readOnly: readOnly,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      textAlign: TextAlign.center,
-      style: const TextStyle(fontSize: 12, color: AppTheme.foreground),
-      decoration: InputDecoration(
-        isDense: true,
-        filled: true,
-        fillColor: readOnly ? AppTheme.cardAlt : Colors.white,
-        border: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(4)),
-          borderSide: BorderSide(color: AppTheme.line),
-        ),
-        enabledBorder: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(4)),
-          borderSide: BorderSide(color: AppTheme.line),
-        ),
-        focusedBorder: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(4)),
-          borderSide: BorderSide(color: AppTheme.accentStrong, width: 1.2),
-        ),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 2, vertical: 7),
       ),
     );
   }
