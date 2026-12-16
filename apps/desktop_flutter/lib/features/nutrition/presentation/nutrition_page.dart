@@ -13,7 +13,6 @@ import '../data/nutrition_catalog_loader.dart';
 import '../data/nutrition_local_store.dart';
 import '../data/saved_formulation_repository.dart';
 import '../domain/editable_food.dart';
-import '../domain/mixer_batch_calculator.dart';
 import '../domain/nutrition_inputs.dart';
 import '../domain/nutrition_snapshot.dart';
 import '../services/nutrition_pdf_report.dart';
@@ -91,8 +90,6 @@ class _NutritionPageState extends State<NutritionPage> {
   bool _exportingPdf = false;
   bool _catalogLoading = true;
   String? _catalogError;
-  int _mixerFormulationStage = 1;
-  bool _syncingFormulationAndMixer = false;
 
   @override
   void initState() {
@@ -208,20 +205,6 @@ class _NutritionPageState extends State<NutritionPage> {
     }
   }
 
-  Future<void> _loadCustomFoodMetadata() async {
-    final profile = await _store.loadProfile();
-    if (!mounted || profile.isEmpty) {
-      return;
-    }
-
-    _applyCustomFoodColumns(profile);
-    for (final food in _editableFoods) {
-      _initializeFoodControllers(food);
-    }
-    _applyCustomFoodValues(profile);
-    setState(_refreshFoodsTab);
-  }
-
   void _initializeFoodControllers(EditableFood food) {
     _controller('${food.key}Price', food.price);
     _controller('${food.key}DryMatter', food.dryMatterPct);
@@ -257,9 +240,6 @@ class _NutritionPageState extends State<NutritionPage> {
     _controller('${food.key}Mixer1DailyKg', '');
     _controller('${food.key}Mixer2DailyKg', '');
     _controller('${food.key}Mixer3DailyKg', '');
-    _controller('${food.key}Mixer1BatchKg', '');
-    _controller('${food.key}Mixer2BatchKg', '');
-    _controller('${food.key}Mixer3BatchKg', '');
     for (final column in _customFoodColumns) {
       _controller(
         _customFoodControllerKey(food.key, column.key),
@@ -569,7 +549,7 @@ class _NutritionPageState extends State<NutritionPage> {
       key,
       () => TextEditingController(text: initialValue ?? '')
         ..addListener(() {
-          if (!_syncingFormulationAndMixer && !_restoringProfile) {
+          if (!_restoringProfile) {
             _onParameterChanged(key);
           }
           _scheduleCalculation();
@@ -578,19 +558,7 @@ class _NutritionPageState extends State<NutritionPage> {
     );
   }
 
-  void _onParameterChanged(String key) {
-    final isParticipation = key.endsWith('DietDryMatter');
-    final isCapacity = RegExp(r'^mixer[123]CapacityKg$').hasMatch(key);
-    final batchMatch = RegExp(r'^(.+)Mixer([123])BatchKg$').firstMatch(key);
-
-    if (batchMatch != null) {
-      _clearMixerDailyOverrides(int.parse(batchMatch.group(2)!));
-    }
-
-    if (isParticipation || isCapacity) {
-      _syncBatchFromFormulation();
-    }
-  }
+  void _onParameterChanged(String key) {}
 
   void _scheduleCalculation() {
     if (_catalogLoading || _catalogError != null) {
@@ -640,168 +608,6 @@ class _NutritionPageState extends State<NutritionPage> {
 
   void _changeDietStage(bool isFinal) {
     _nutritionController.setDietStage(isFinal);
-  }
-
-  double _effectiveDryMatterFraction(String foodKey) {
-    final value = _optionalPercent(_controller('${foodKey}DryMatter').text);
-    return value != null && value > 0 ? value : 0.01;
-  }
-
-  double _effectiveDryMatterPercent(String foodKey) {
-    return _effectiveDryMatterFraction(foodKey) * 100;
-  }
-
-  void _syncBatchFromFormulation() {
-    if (_catalogLoading || _restoringProfile || _formulationFoodKeys.isEmpty) {
-      return;
-    }
-    final capacity = _optionalDecimal(
-          _controller('mixer${_mixerFormulationStage}CapacityKg').text,
-        ) ??
-        0;
-    if (capacity <= 0) {
-      return;
-    }
-
-    final foods = _formulationFoodKeys.map(
-      (foodKey) => MixerBatchFoodInput(
-        foodKey: foodKey,
-        batchKg: 0,
-        dryMatterPct: _effectiveDryMatterPercent(foodKey),
-      ),
-    );
-    final participationByFood = <String, double>{};
-    for (final foodKey in _formulationFoodKeys) {
-      final participation = _optionalPercent(
-            _controller('${foodKey}DietDryMatter').text,
-          ) ??
-          0;
-      final dryMatter = _effectiveDryMatterFraction(foodKey);
-      if (participation > 0) {
-        participationByFood[foodKey] = participation / dryMatter;
-      }
-    }
-    final ratioTotal = participationByFood.values.fold<double>(
-      0,
-      (sum, value) => sum + value,
-    );
-    if (ratioTotal <= 0) {
-      _syncingFormulationAndMixer = true;
-      try {
-        for (final foodKey in _formulationFoodKeys) {
-          _controller(
-            '${foodKey}Mixer${_mixerFormulationStage}BatchKg',
-          ).text = '0';
-        }
-      } finally {
-        _syncingFormulationAndMixer = false;
-      }
-      return;
-    }
-
-    _syncingFormulationAndMixer = true;
-    try {
-      for (final food in foods) {
-        final ratio = participationByFood[food.foodKey] ?? 0;
-        final batchKg = ratioTotal > 0 ? capacity * ratio / ratioTotal : 0.0;
-        _controller(
-          '${food.foodKey}Mixer${_mixerFormulationStage}BatchKg',
-        ).text = _formatSyncNumber(batchKg);
-      }
-    } finally {
-      _syncingFormulationAndMixer = false;
-    }
-  }
-
-  bool _syncFormulationFromBatch() {
-    if (_catalogLoading || _restoringProfile || _formulationFoodKeys.isEmpty) {
-      return false;
-    }
-    final selectedStage = switch (_mixerFormulationStage) {
-      1 => _result?.snapshot.mixer.stage1,
-      2 => _result?.snapshot.mixer.stage2,
-      _ => _result?.snapshot.mixer.stage3,
-    };
-    final foods = _formulationFoodKeys.map(
-      (foodKey) {
-        final controller =
-            _controller('${foodKey}Mixer${_mixerFormulationStage}BatchKg');
-        final calculatedBatchKg = selectedStage?.rows
-            .where((row) => row.key == foodKey)
-            .firstOrNull
-            ?.batchKg;
-        return MixerBatchFoodInput(
-          foodKey: foodKey,
-          batchKg: _optionalDecimal(
-                controller.text,
-              ) ??
-              calculatedBatchKg ??
-              0,
-          dryMatterPct: _effectiveDryMatterPercent(foodKey),
-        );
-      },
-    );
-    final calculation = const MixerBatchCalculator().calculate(
-      foods: foods,
-      capacityKg: _optionalDecimal(
-            _controller('mixer${_mixerFormulationStage}CapacityKg').text,
-          ) ??
-          0,
-    );
-    if (calculation.totalDryMatterKg <= 0) {
-      return false;
-    }
-
-    _syncingFormulationAndMixer = true;
-    try {
-      for (final foodKey in _formulationFoodKeys) {
-        final participation = calculation.participationByFood[foodKey] ?? 0;
-        _controller('${foodKey}DietDryMatter').text =
-            _formatSyncNumber(participation * 100);
-      }
-    } finally {
-      _syncingFormulationAndMixer = false;
-    }
-    return true;
-  }
-
-  void _applyBatchToFormulation() {
-    _clearMixerDailyOverrides(_mixerFormulationStage);
-    final updated = _syncFormulationFromBatch();
-    _calculate(showValidationError: false);
-    if (!mounted) {
-      return;
-    }
-    setState(() {
-      _feedbackMessage = updated
-          ? 'Formulação atualizada a partir da batelada do misturador '
-              '$_mixerFormulationStage.'
-          : 'Não foi possível atualizar: informe uma batelada válida e a '
-              'matéria seca dos alimentos.';
-      _feedbackIsError = !updated;
-    });
-  }
-
-  void _clearMixerDailyOverrides(int stage) {
-    _syncingFormulationAndMixer = true;
-    try {
-      for (final food in _editableFoods) {
-        _controller('${food.key}Mixer${stage}DailyKg').clear();
-      }
-    } finally {
-      _syncingFormulationAndMixer = false;
-    }
-  }
-
-  String _formatSyncNumber(double value) {
-    if (!value.isFinite || value.abs() < 0.000001) {
-      return '0';
-    }
-    return value
-        .toStringAsFixed(4)
-        .replaceFirst(RegExp(r'0+$'), '')
-        .replaceFirst(RegExp(r'\.$'), '')
-        .replaceAll('.', ',');
   }
 
   void _addFormulationFoods(Iterable<String> foodKeys) {
@@ -1270,7 +1076,6 @@ class _NutritionPageState extends State<NutritionPage> {
         'formulationFoodKeys': _formulationFoodKeys.toList(growable: false),
         'mixerFoodKeys': _effectiveMixerFoodKeys.toList(growable: false),
         'legacyMixerFoodKeys': _mixerFoodKeys.toList(growable: false),
-        'mixerFormulationStage': _mixerFormulationStage,
       };
 
   void _applyFormulationProfile(Map<String, Object?> profile) {
@@ -1283,9 +1088,6 @@ class _NutritionPageState extends State<NutritionPage> {
     if (parameters is Map<String, dynamic>) {
       _applyParameters(parameters);
     }
-    _applyMixerSelectedStage(
-      profile['mixerFormulationStage'] ?? profile['mixerSelectedStage'],
-    );
     _formulationFoodKeys.clear();
     if (formulationFoodKeys is List) {
       final catalogKeys = _editableFoods.map((food) => food.key).toSet();
@@ -1296,16 +1098,6 @@ class _NutritionPageState extends State<NutritionPage> {
     _setMixerFoodKeys(
       profile['legacyMixerFoodKeys'] ?? profile['mixerFoodKeys'],
     );
-    if (!_hasBatchValues(_mixerFormulationStage)) {
-      _syncBatchFromFormulation();
-    }
-  }
-
-  void _applyMixerSelectedStage(Object? value) {
-    final stage = value is num ? value.toInt() : int.tryParse('$value');
-    if (stage != null && stage >= 1 && stage <= 3) {
-      _mixerFormulationStage = stage;
-    }
   }
 
   String _formatSavedDate(DateTime value) {
@@ -1446,7 +1238,6 @@ class _NutritionPageState extends State<NutritionPage> {
       'parameters': _buildParameters(),
       'formulationFoodKeys': _formulationFoodKeys.toList(growable: false),
       'mixerFoodKeys': _effectiveMixerFoodKeys.toList(growable: false),
-      'mixerFormulationStage': _mixerFormulationStage,
       'loadedFormulationId': _loadedFormulationId,
       'loadedClientName': _loadedClientName,
       'loadedFormulationName': _loadedFormulationName,
@@ -1487,15 +1278,6 @@ class _NutritionPageState extends State<NutritionPage> {
     if (parameters is Map<String, dynamic>) {
       _applyParameters(parameters);
     }
-    _applyMixerSelectedStage(
-      profile['mixerFormulationStage'] ??
-          profile['mixerSelectedStage'] ??
-          (parameters is Map<String, dynamic>
-              ? parameters['mixerFormulationStage'] ??
-                  parameters['mixerSelectedStage']
-              : null),
-    );
-
     _formulationFoodKeys.clear();
     _loadedFormulationId = int.tryParse(
       profile['loadedFormulationId']?.toString() ?? '',
@@ -1523,9 +1305,6 @@ class _NutritionPageState extends State<NutritionPage> {
     _restoringProfile = false;
     if (_loadedFormulationId != null) {
       unawaited(_persistProfile());
-    }
-    if (!_hasBatchValues(_mixerFormulationStage)) {
-      _syncBatchFromFormulation();
     }
 
     if (!mounted) {
@@ -1584,15 +1363,6 @@ class _NutritionPageState extends State<NutritionPage> {
     }
   }
 
-  bool _hasBatchValues(int stage) {
-    return _formulationFoodKeys.any((foodKey) {
-      final value = _optionalDecimal(
-        _controller('${foodKey}Mixer${stage}BatchKg').text,
-      );
-      return value != null && value > 0;
-    });
-  }
-
   void _resetDefaults() {
     // Defaults represent a new scenario. Do not keep the identity of the
     // previously loaded formulation, otherwise saving after a reset updates
@@ -1617,7 +1387,6 @@ class _NutritionPageState extends State<NutritionPage> {
     _controller('mixer1CapacityKg').text = '800';
     _controller('mixer2CapacityKg').text = '1000';
     _controller('mixer3CapacityKg').text = '1000';
-    _mixerFormulationStage = 1;
     _formulationFoodKeys.clear();
     _mixerFoodKeys.clear();
     for (final food in _editableFoods) {
@@ -1653,9 +1422,6 @@ class _NutritionPageState extends State<NutritionPage> {
       _controller('${food.key}Mixer1DailyKg').text = '';
       _controller('${food.key}Mixer2DailyKg').text = '';
       _controller('${food.key}Mixer3DailyKg').text = '';
-      _controller('${food.key}Mixer1BatchKg').text = '';
-      _controller('${food.key}Mixer2BatchKg').text = '';
-      _controller('${food.key}Mixer3BatchKg').text = '';
       for (final column in _customFoodColumns) {
         _controller(_customFoodControllerKey(food.key, column.key)).text =
             food.customValues[column.key] ?? '';
@@ -1751,9 +1517,6 @@ class _NutritionPageState extends State<NutritionPage> {
       for (var stage = 1; stage <= 3; stage += 1) {
         parameters['${food.key}Mixer${stage}DailyKg'] = _optionalDecimal(
                 _controller('${food.key}Mixer${stage}DailyKg').text) ??
-            0;
-        parameters['${food.key}Mixer${stage}BatchKg'] = _optionalDecimal(
-                _controller('${food.key}Mixer${stage}BatchKg').text) ??
             0;
       }
     }

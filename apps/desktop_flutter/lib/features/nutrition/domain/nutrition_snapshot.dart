@@ -1,5 +1,3 @@
-import 'mixer_batch_calculator.dart';
-
 class NutritionCalculationResult {
   const NutritionCalculationResult({
     required this.calculationEngine,
@@ -31,25 +29,17 @@ class NutritionSnapshot {
 class MixerSnapshot {
   const MixerSnapshot({
     required this.referenceOriginalMatterKg,
-    required this.directIngredientsTotalKg,
-    required this.differenceToDietKg,
     required this.allocations,
     required this.stage1,
     required this.stage2,
     required this.stage3,
-    required this.selectedStage,
-    required this.selectedBatch,
   });
 
   final double? referenceOriginalMatterKg;
-  final double directIngredientsTotalKg;
-  final double? differenceToDietKg;
   final List<MixerFoodAllocation> allocations;
   final MixerStageSnapshot stage1;
   final MixerStageSnapshot stage2;
   final MixerStageSnapshot stage3;
-  final int selectedStage;
-  final MixerBatchCalculation? selectedBatch;
 }
 
 class MixerStageSnapshot {
@@ -66,27 +56,20 @@ class MixerStageSnapshot {
   final List<MixerComponentRow> rows;
 
   double get batchTotalKg => rows.fold(0, (sum, row) => sum + row.batchKg);
-  double get batchShareTotal =>
-      rows.fold(0, (sum, row) => sum + row.batchShare);
 }
 
 class MixerFoodAllocation {
   const MixerFoodAllocation({
     required this.foodKey,
-    required this.referenceDailyKg,
     required this.stage1DailyKg,
     required this.stage2DailyKg,
     required this.stage3DailyKg,
   });
 
   final String foodKey;
-  final double referenceDailyKg;
   final double stage1DailyKg;
   final double stage2DailyKg;
   final double stage3DailyKg;
-
-  double get allocatedDailyKg => stage1DailyKg + stage2DailyKg + stage3DailyKg;
-  double get differenceKg => referenceDailyKg - allocatedDailyKg;
 }
 
 class MixerComponentRow {

@@ -33,33 +33,6 @@ extension _MixerTabBuilder on _NutritionPageState {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              const Text('Etapa que atualiza a formulação:'),
-              const SizedBox(width: 8),
-              DropdownButton<int>(
-                value: _mixerFormulationStage,
-                items: const [
-                  DropdownMenuItem(value: 1, child: Text('Misturador 1')),
-                  DropdownMenuItem(value: 2, child: Text('Misturador 2')),
-                  DropdownMenuItem(value: 3, child: Text('Misturador 3')),
-                ],
-                onChanged: (stage) {
-                  if (stage == null || stage == _mixerFormulationStage) {
-                    return;
-                  }
-                  setState(() => _mixerFormulationStage = stage);
-                },
-              ),
-              const SizedBox(width: 12),
-              FilledButton.icon(
-                onPressed: _applyBatchToFormulation,
-                icon: const Icon(Icons.sync_alt),
-                label: const Text('Atualizar formulação com a batelada'),
-              ),
-            ],
-          ),
           if (missingParticipation.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
@@ -207,7 +180,6 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
                 _PreviousMixerData(
                   label: 'Misturador 1',
                   dailyKg: widget.mixer?.stage1.totalDailyKg ?? 0,
-                  batchKg: widget.mixer?.stage1.batchTotalKg ?? 0,
                 ),
               ],
               capacityController: widget.controllerFor('mixer2CapacityKg'),
@@ -226,7 +198,6 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
                 _PreviousMixerData(
                   label: 'Misturador 2',
                   dailyKg: widget.mixer?.stage2.totalDailyKg ?? 0,
-                  batchKg: widget.mixer?.stage2.batchTotalKg ?? 0,
                 ),
               ],
               capacityController: widget.controllerFor('mixer3CapacityKg'),
@@ -407,9 +378,7 @@ class _MixerStageTable extends StatelessWidget {
               sum +
               (formulationRows[food.key]?.originalMatterIntakeKgPerDay ?? 0),
         );
-    final enteredBatchTotal = _enteredBatchTotal();
-    final batchTotal =
-        enteredBatchTotal > 0 ? enteredBatchTotal : stage?.batchTotalKg ?? 0;
+    final batchTotal = stage?.batchTotalKg ?? 0;
 
     return SizedBox(
       width: _tableWidth,
@@ -428,7 +397,7 @@ class _MixerStageTable extends StatelessWidget {
                 width: _dailyWidth,
               ),
               _MixerHeaderCellData(
-                label: 'Batelada (kg)',
+                label: 'Batelada calculada (kg)',
                 width: _batchWidth,
                 child: _MixerCapacityField(controller: capacityController),
               ),
@@ -484,7 +453,6 @@ class _MixerStageTable extends StatelessWidget {
               ),
             ],
           ),
-          _buildBatchStatus(enteredBatchTotal, capacity),
         ],
       ),
     );
@@ -500,18 +468,9 @@ class _MixerStageTable extends StatelessWidget {
     final dailyKg = _stageDailyAllocation(food.key, allocation);
     final dailyController =
         controllerFor('${food.key}Mixer${stageNumber}DailyKg');
-    final batchController =
-        controllerFor('${food.key}Mixer${stageNumber}BatchKg');
-    final enteredBatchKg = _parseMixerNumber(batchController.text);
-    final calculatedBatchKg =
+    final batchKg =
         stage?.rows.where((row) => row.key == food.key).firstOrNull?.batchKg;
-    final batchKg = batchController.text.trim().isEmpty
-        ? calculatedBatchKg ?? 0
-        : enteredBatchKg;
-    final batchTotal = _enteredOrCalculatedBatchTotal();
-    final share = batchTotal == 0
-        ? null
-        : batchKg / (capacity == 0 ? batchTotal : capacity);
+    final share = capacity == 0 || batchKg == null ? null : batchKg / capacity;
 
     return _MixerGridDataRow(
       height: rowHeight,
@@ -527,12 +486,9 @@ class _MixerStageTable extends StatelessWidget {
           ),
         ),
         _MixerCellData(
+          text: _formatMixerNumber(batchKg, decimals: 3),
           width: _batchWidth,
-          child: _MixerEditableNumberField(
-            controller: batchController,
-            fallbackValue: batchKg,
-            decimals: 3,
-          ),
+          align: Alignment.center,
         ),
         _MixerCellData(
           text: _formatMixerPercent(share),
@@ -548,11 +504,8 @@ class _MixerStageTable extends StatelessWidget {
     required double capacity,
     required double dailyTotal,
   }) {
-    final batchKg = previous.batchKg > 0
-        ? previous.batchKg
-        : dailyTotal > 0
-            ? previous.dailyKg / dailyTotal * capacity
-            : null;
+    final batchKg =
+        dailyTotal > 0 ? previous.dailyKg / dailyTotal * capacity : null;
     final batchTotal = capacity;
     final share =
         batchKg == null || batchTotal == 0 ? null : batchKg / batchTotal;
@@ -604,125 +557,16 @@ class _MixerStageTable extends StatelessWidget {
     final row = stage?.rows.where((row) => row.key == foodKey).firstOrNull;
     return row?.dailyKg ?? _dailyAllocation(allocation);
   }
-
-  double _enteredBatchTotal() {
-    return foods.fold<double>(
-      0,
-      (sum, food) =>
-          sum +
-          _parseMixerNumber(
-            controllerFor('${food.key}Mixer${stageNumber}BatchKg').text,
-          ),
-    );
-  }
-
-  double _enteredOrCalculatedBatchTotal() {
-    final entered = _enteredBatchTotal();
-    if (entered > 0) {
-      return entered;
-    }
-    return stage?.batchTotalKg ?? 0;
-  }
-
-  Widget _buildBatchStatus(double total, double capacity) {
-    if (capacity <= 0) {
-      return const SizedBox.shrink();
-    }
-    final difference = capacity - total;
-    final isOver = difference < -0.0001;
-    final isComplete = difference.abs() < 0.0001;
-    final color = isOver
-        ? Colors.red.shade700
-        : isComplete
-            ? Colors.green.shade700
-            : Colors.orange.shade800;
-    final progress = (total / capacity).clamp(0.0, 1.0);
-    final headline = isOver
-        ? 'Batelada acima da capacidade'
-        : isComplete
-            ? 'Batelada completa'
-            : 'Ainda falta completar';
-    final detail = isOver
-        ? 'Excedente de ${_formatMixerNumber(-difference, decimals: 1)} kg'
-        : isComplete
-            ? 'Capacidade preenchida corretamente'
-            : '${_formatMixerNumber(difference, decimals: 1)} kg restantes';
-    return Align(
-      alignment: Alignment.center,
-      child: Padding(
-        padding: const EdgeInsets.only(top: 10),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: color.withValues(alpha: 0.28)),
-          ),
-          child: Row(
-            children: [
-              Icon(
-                isOver
-                    ? Icons.warning_amber_rounded
-                    : isComplete
-                        ? Icons.check_circle_outline
-                        : Icons.hourglass_bottom_rounded,
-                color: color,
-                size: 24,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      headline,
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      detail,
-                      style: TextStyle(
-                        color: color,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(5),
-                      child: LinearProgressIndicator(
-                        value: progress,
-                        minHeight: 7,
-                        backgroundColor: color.withValues(alpha: 0.14),
-                        valueColor: AlwaysStoppedAnimation<Color>(color),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _PreviousMixerData {
   const _PreviousMixerData({
     required this.label,
     required this.dailyKg,
-    required this.batchKg,
   });
 
   final String label;
   final double dailyKg;
-  final double batchKg;
 }
 
 class _MixerTitleRow extends StatelessWidget {
@@ -1137,7 +981,6 @@ class _MixerSpacerRow extends StatelessWidget {
 class _MixerSpreadsheetColors {
   static const title = AppTheme.accentSoft;
   static const header = AppTheme.cardAlt;
-  static const group = Color(0xFF263B28);
 }
 
 class _MixerFoodGroup {
