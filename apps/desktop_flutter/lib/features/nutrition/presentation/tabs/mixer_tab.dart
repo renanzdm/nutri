@@ -1,6 +1,28 @@
 part of '../nutrition_page.dart';
 
 extension _MixerTabBuilder on _NutritionPageState {
+  void _updateFormulationDryMatterFromMixer() {
+    final batch = _result?.snapshot.mixer.selectedBatch;
+    if (batch == null || batch.participationByFood.isEmpty) {
+      return;
+    }
+
+    for (final entry in batch.participationByFood.entries) {
+      _controller('${entry.key}DietDryMatter').text =
+          (entry.value * 100).toStringAsFixed(3).replaceAll('.', ',');
+    }
+    _calculate(showValidationError: false);
+    unawaited(_persistProfile());
+  }
+
+  void _useMixerStage(int stage) {
+    _nutritionInputMode = 'mixer';
+    _selectedMixerStage = stage;
+    _onControllerChanged();
+    _scheduleCalculation();
+    unawaited(_persistProfile());
+  }
+
   Widget _buildMixerTab() {
     final snapshot = _result?.snapshot;
     final formulation = snapshot?.formulation;
@@ -45,14 +67,37 @@ extension _MixerTabBuilder on _NutritionPageState {
           const SizedBox(height: 8),
           if (mixerFoods.isEmpty)
             const _EmptyMixerSelection()
-          else
+          else ...[
+            if (mixer?.selectedBatch case final batch?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Etapa ${mixer?.selectedStage}: ${_formatMixerNumber(batch.totalBatchKg, decimals: 1)} kg de matéria original | '
+                        '${_formatMixerNumber(batch.totalDryMatterKg, decimals: 1)} kg de MS | '
+                        '${_formatMixerPercent(batch.totalBatchKg > 0 ? batch.totalDryMatterKg / batch.totalBatchKg : 0)} de MS',
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _updateFormulationDryMatterFromMixer,
+                      icon: const Icon(Icons.sync, size: 18),
+                      label: const Text('Atualizar MS da formulação'),
+                    ),
+                  ],
+                ),
+              ),
             _MixerSpreadsheetLayout(
               foods: mixerFoods,
               formulationRows: formulationRows,
               allocations: allocations,
               mixer: mixer,
               controllerFor: (key) => _controller(key),
+              onUseStage: _useMixerStage,
             ),
+          ],
         ],
       ),
     );
@@ -105,6 +150,7 @@ class _MixerSpreadsheetLayout extends StatefulWidget {
     required this.allocations,
     required this.mixer,
     required this.controllerFor,
+    required this.onUseStage,
   });
 
   final List<EditableFood> foods;
@@ -112,6 +158,7 @@ class _MixerSpreadsheetLayout extends StatefulWidget {
   final Map<String, MixerFoodAllocation> allocations;
   final MixerSnapshot? mixer;
   final TextEditingController Function(String key) controllerFor;
+  final void Function(int stage) onUseStage;
 
   @override
   State<_MixerSpreadsheetLayout> createState() =>
@@ -122,7 +169,7 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
   late final ScrollController _horizontalScrollController;
 
   static const _gap = 16.0;
-  static const _rowHeight = 36.0;
+  static const _rowHeight = 48.0;
 
   @override
   void initState() {
@@ -163,10 +210,17 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
               formulationRows: widget.formulationRows,
               allocations: widget.allocations,
               stage: widget.mixer?.stage1,
+              allStages: [
+                widget.mixer?.stage1,
+                widget.mixer?.stage2,
+                widget.mixer?.stage3,
+              ],
               previousStages: const [],
               capacityController: widget.controllerFor('mixer1CapacityKg'),
               controllerFor: widget.controllerFor,
               rowHeight: _rowHeight,
+              selected: widget.mixer?.selectedStage == 1,
+              onUseForFormulation: () => widget.onUseStage(1),
             ),
             const SizedBox(width: _gap),
             _MixerStageTable(
@@ -176,6 +230,11 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
               formulationRows: widget.formulationRows,
               allocations: widget.allocations,
               stage: widget.mixer?.stage2,
+              allStages: [
+                widget.mixer?.stage1,
+                widget.mixer?.stage2,
+                widget.mixer?.stage3,
+              ],
               previousStages: [
                 _PreviousMixerData(
                   label: 'Misturador 1',
@@ -185,6 +244,8 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
               capacityController: widget.controllerFor('mixer2CapacityKg'),
               controllerFor: widget.controllerFor,
               rowHeight: _rowHeight,
+              selected: widget.mixer?.selectedStage == 2,
+              onUseForFormulation: () => widget.onUseStage(2),
             ),
             const SizedBox(width: _gap),
             _MixerStageTable(
@@ -194,6 +255,11 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
               formulationRows: widget.formulationRows,
               allocations: widget.allocations,
               stage: widget.mixer?.stage3,
+              allStages: [
+                widget.mixer?.stage1,
+                widget.mixer?.stage2,
+                widget.mixer?.stage3,
+              ],
               previousStages: [
                 _PreviousMixerData(
                   label: 'Misturador 2',
@@ -203,6 +269,8 @@ class _MixerSpreadsheetLayoutState extends State<_MixerSpreadsheetLayout> {
               capacityController: widget.controllerFor('mixer3CapacityKg'),
               controllerFor: widget.controllerFor,
               rowHeight: _rowHeight,
+              selected: widget.mixer?.selectedStage == 3,
+              onUseForFormulation: () => widget.onUseStage(3),
             ),
           ],
         ),
@@ -243,7 +311,7 @@ class _MixerReferenceTable extends StatelessWidget {
               _MixerHeaderCellData(label: 'Tipo', width: _typeWidth),
               _MixerHeaderCellData(label: 'Alimentos', width: _foodWidth),
               _MixerHeaderCellData(
-                label: 'IMO (kg/dia) - Média',
+                label: 'Matéria original (kg/dia)',
                 width: _valueWidth,
               ),
             ],
@@ -342,10 +410,13 @@ class _MixerStageTable extends StatelessWidget {
     required this.formulationRows,
     required this.allocations,
     required this.stage,
+    required this.allStages,
     required this.previousStages,
     required this.capacityController,
     required this.controllerFor,
     required this.rowHeight,
+    required this.selected,
+    required this.onUseForFormulation,
   });
 
   final String title;
@@ -354,18 +425,26 @@ class _MixerStageTable extends StatelessWidget {
   final Map<String, FormulationFoodRow> formulationRows;
   final Map<String, MixerFoodAllocation> allocations;
   final MixerStageSnapshot? stage;
+  final List<MixerStageSnapshot?> allStages;
   final List<_PreviousMixerData> previousStages;
   final TextEditingController capacityController;
   final TextEditingController Function(String key) controllerFor;
   final double rowHeight;
+  final bool selected;
+  final VoidCallback onUseForFormulation;
 
   static const _foodWidth = 228.0;
   static const _dailyWidth = 146.0;
   static const _batchWidth = 108.0;
+  static const _adjustmentWidth = 122.0;
   static const _shareWidth = 86.0;
 
   double get _tableWidth =>
-      _foodWidth + _dailyWidth + _batchWidth + _shareWidth;
+      _foodWidth +
+      _dailyWidth +
+      _batchWidth +
+      (selected ? _adjustmentWidth : 0) +
+      _shareWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -384,7 +463,21 @@ class _MixerStageTable extends StatelessWidget {
       width: _tableWidth,
       child: Column(
         children: [
-          _MixerTitleRow(title: title, width: _tableWidth),
+          Row(
+            children: [
+              _MixerTitleRow(title: title, width: _tableWidth - 42),
+              Tooltip(
+                message: 'Usar esta etapa na formulação',
+                child: IconButton(
+                  onPressed: onUseForFormulation,
+                  icon: Icon(
+                    selected ? Icons.check_circle : Icons.play_circle_outline,
+                    color: selected ? Colors.green : AppTheme.accent,
+                  ),
+                ),
+              ),
+            ],
+          ),
           _MixerGridHeaderRow(
             height: 54,
             cells: [
@@ -393,7 +486,7 @@ class _MixerStageTable extends StatelessWidget {
                 width: _foodWidth,
               ),
               const _MixerHeaderCellData(
-                label: 'IMO (kg/dia) - Média',
+                label: 'Matéria original (kg/dia)',
                 width: _dailyWidth,
               ),
               _MixerHeaderCellData(
@@ -401,6 +494,11 @@ class _MixerStageTable extends StatelessWidget {
                 width: _batchWidth,
                 child: _MixerCapacityField(controller: capacityController),
               ),
+              if (selected)
+                const _MixerHeaderCellData(
+                  label: 'Ajuste da batelada (kg)',
+                  width: _adjustmentWidth,
+                ),
               const _MixerHeaderCellData(label: '%', width: _shareWidth),
             ],
           ),
@@ -412,8 +510,14 @@ class _MixerStageTable extends StatelessWidget {
               dailyTotal: dailyTotal,
             ),
           if (stageNumber == 1)
-            const _MixerSpacerRow(
-              widths: [_foodWidth, _dailyWidth, _batchWidth, _shareWidth],
+            _MixerSpacerRow(
+              widths: [
+                _foodWidth,
+                _dailyWidth,
+                _batchWidth,
+                if (selected) _adjustmentWidth,
+                _shareWidth,
+              ],
               height: 18,
             ),
           for (final previous in previousStages)
@@ -444,6 +548,11 @@ class _MixerStageTable extends StatelessWidget {
                 width: _batchWidth,
                 align: Alignment.center,
               ),
+              if (selected)
+                const _MixerCellData(
+                  text: '',
+                  width: _adjustmentWidth,
+                ),
               _MixerCellData(
                 text: _formatMixerPercent(
                   dailyTotal > 0 && capacity != 0 ? batchTotal / capacity : 0,
@@ -471,18 +580,55 @@ class _MixerStageTable extends StatelessWidget {
     final batchKg =
         stage?.rows.where((row) => row.key == food.key).firstOrNull?.batchKg;
     final share = capacity == 0 || batchKg == null ? null : batchKg / capacity;
+    final filledElsewhere = [
+      for (var otherStage = 1; otherStage <= 3; otherStage += 1)
+        if (otherStage != stageNumber &&
+            _isFoodFilledInStage(food.key, otherStage))
+          otherStage,
+    ];
+    final hasBatchAdjustment = _parseMixerNumber(
+          controllerFor('${food.key}Mixer${stageNumber}BatchKg').text,
+        ) >
+        0;
+    final filledStages = [
+      for (var stage = 1; stage <= 3; stage += 1)
+        if (stage != stageNumber && _isFoodFilledInStage(food.key, stage))
+          stage,
+    ];
 
     return _MixerGridDataRow(
       height: rowHeight,
       color: _rowColor(index),
       cells: [
-        _MixerCellData(text: food.name, width: _foodWidth),
+        _MixerCellData(
+          width: _foodWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(food.name),
+              if (filledStages.isNotEmpty)
+                Text(
+                  'Preenchido no Misturador ${filledStages.join(', ')}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: Colors.green.shade700,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+        ),
         _MixerCellData(
           width: _dailyWidth,
           child: _MixerEditableNumberField(
             controller: dailyController,
             fallbackValue: dailyKg,
             decimals: 3,
+            enabled: filledElsewhere.isEmpty,
+            preferFallback: selected && hasBatchAdjustment,
           ),
         ),
         _MixerCellData(
@@ -490,6 +636,18 @@ class _MixerStageTable extends StatelessWidget {
           width: _batchWidth,
           align: Alignment.center,
         ),
+        if (selected)
+          _MixerCellData(
+            width: _adjustmentWidth,
+            child: _MixerEditableNumberField(
+              controller: controllerFor(
+                '${food.key}Mixer${stageNumber}BatchKg',
+              ),
+              fallbackValue: null,
+              decimals: 3,
+              enabled: filledElsewhere.isEmpty,
+            ),
+          ),
         _MixerCellData(
           text: _formatMixerPercent(share),
           width: _shareWidth,
@@ -529,6 +687,11 @@ class _MixerStageTable extends StatelessWidget {
           width: _batchWidth,
           align: Alignment.center,
         ),
+        if (selected)
+          const _MixerCellData(
+            text: '',
+            width: _adjustmentWidth,
+          ),
         _MixerCellData(
           text: _formatMixerPercent(share),
           width: _shareWidth,
@@ -556,6 +719,21 @@ class _MixerStageTable extends StatelessWidget {
   ) {
     final row = stage?.rows.where((row) => row.key == foodKey).firstOrNull;
     return row?.dailyKg ?? _dailyAllocation(allocation);
+  }
+
+  bool _isFoodFilledInStage(String foodKey, int stageNumber) {
+    final enteredBatch = _parseMixerNumber(
+      controllerFor('${foodKey}Mixer${stageNumber}BatchKg').text,
+    );
+    if (enteredBatch > 0) {
+      return true;
+    }
+
+    final stageSnapshot = allStages[stageNumber - 1];
+    final row = stageSnapshot?.rows
+        .where((row) => row.key == foodKey)
+        .firstOrNull;
+    return row != null && row.dailyKg > 0 && row.batchKg > 0;
   }
 }
 
@@ -810,11 +988,15 @@ class _MixerEditableNumberField extends StatefulWidget {
     required this.controller,
     required this.fallbackValue,
     required this.decimals,
+    this.enabled = true,
+    this.preferFallback = false,
   });
 
   final TextEditingController controller;
   final double? fallbackValue;
   final int decimals;
+  final bool enabled;
+  final bool preferFallback;
 
   @override
   State<_MixerEditableNumberField> createState() =>
@@ -845,7 +1027,7 @@ class _MixerEditableNumberFieldState extends State<_MixerEditableNumberField> {
 
   String _displayValue() {
     final source = widget.controller.text.trim();
-    return source.isNotEmpty
+    return !widget.preferFallback && source.isNotEmpty
         ? source
         : _formatMixerNumber(widget.fallbackValue, decimals: widget.decimals);
   }
@@ -892,6 +1074,7 @@ class _MixerEditableNumberFieldState extends State<_MixerEditableNumberField> {
     return TextField(
       controller: _controller,
       focusNode: _focusNode,
+      enabled: widget.enabled,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       textAlign: TextAlign.center,
       style: const TextStyle(fontSize: 12, color: AppTheme.foreground),

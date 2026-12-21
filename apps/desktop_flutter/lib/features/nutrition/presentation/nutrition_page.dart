@@ -88,6 +88,10 @@ class _NutritionPageState extends State<NutritionPage> {
   bool _feedbackIsError = false;
   bool _headerCollapsed = false;
   bool _exportingPdf = false;
+  String _nutritionInputMode = 'formulation';
+  int? _selectedMixerStage;
+  final Map<String, double> _mixerBaselineBatchKg = {};
+  final Map<int, double> _mixerBaselineDailyTotalKg = {};
   bool _catalogLoading = true;
   String? _catalogError;
 
@@ -558,7 +562,41 @@ class _NutritionPageState extends State<NutritionPage> {
     );
   }
 
-  void _onParameterChanged(String key) {}
+  void _onParameterChanged(String key) {
+    for (var stage = 1; stage <= 3; stage += 1) {
+      final batchSuffix = 'Mixer${stage}BatchKg';
+      if (key.endsWith(batchSuffix) &&
+          (_optionalDecimal(_controller(key).text) ?? 0) > 0 &&
+          !_mixerBaselineBatchKg.keys.any(
+            (value) => value.endsWith(batchSuffix),
+          )) {
+        final snapshot = _result?.snapshot.mixer;
+        final stageSnapshot = switch (stage) {
+          1 => snapshot?.stage1,
+          2 => snapshot?.stage2,
+          _ => snapshot?.stage3,
+        };
+        for (final row in stageSnapshot?.rows ?? const <MixerComponentRow>[]) {
+          _mixerBaselineBatchKg['${row.key}Mixer${stage}BatchKg'] = row.batchKg;
+        }
+        final total = stageSnapshot?.totalDailyKg;
+        if (total != null && total > 0) {
+          _mixerBaselineDailyTotalKg[stage] = total;
+        }
+      }
+      final dailySuffix = 'Mixer${stage}DailyKg';
+      if (!key.endsWith(dailySuffix)) {
+        continue;
+      }
+
+      final foodKey = key.substring(0, key.length - dailySuffix.length);
+      final batchController = _controller('${foodKey}Mixer${stage}BatchKg');
+      if (batchController.text.trim().isEmpty) {
+        continue;
+      }
+      batchController.clear();
+    }
+  }
 
   void _scheduleCalculation() {
     if (_catalogLoading || _catalogError != null) {
@@ -1069,6 +1107,8 @@ class _NutritionPageState extends State<NutritionPage> {
 
   Map<String, Object?> _buildFormulationProfile() => {
         'entrada': _buildEntradaProfile(),
+        'nutritionInputMode': _nutritionInputMode,
+        'selectedMixerStage': _selectedMixerStage,
         'parameters': {
           for (final entry in _parameterControllers.entries)
             entry.key: entry.value.text,
@@ -1079,6 +1119,13 @@ class _NutritionPageState extends State<NutritionPage> {
       };
 
   void _applyFormulationProfile(Map<String, Object?> profile) {
+    _nutritionInputMode = profile['nutritionInputMode']?.toString() == 'mixer'
+        ? 'mixer'
+        : 'formulation';
+    final selectedStage = profile['selectedMixerStage'];
+    _selectedMixerStage = selectedStage is num
+        ? selectedStage.toInt().clamp(1, 3).toInt()
+        : _clampMixerStage(selectedStage);
     final entrada = profile['entrada'];
     final parameters = profile['parameters'];
     final formulationFoodKeys = profile['formulationFoodKeys'];
@@ -1236,6 +1283,8 @@ class _NutritionPageState extends State<NutritionPage> {
     await _store.saveProfile({
       'entrada': _buildEntradaProfile(),
       'parameters': _buildParameters(),
+      'nutritionInputMode': _nutritionInputMode,
+      'selectedMixerStage': _selectedMixerStage,
       'formulationFoodKeys': _formulationFoodKeys.toList(growable: false),
       'mixerFoodKeys': _effectiveMixerFoodKeys.toList(growable: false),
       'loadedFormulationId': _loadedFormulationId,
@@ -1263,6 +1312,13 @@ class _NutritionPageState extends State<NutritionPage> {
     final parameters = profile['parameters'];
     final formulationFoodKeys = profile['formulationFoodKeys'];
     final mixerFoodKeys = profile['mixerFoodKeys'];
+    _nutritionInputMode = profile['nutritionInputMode']?.toString() == 'mixer'
+        ? 'mixer'
+        : 'formulation';
+    final savedMixerStage = profile['selectedMixerStage'];
+    _selectedMixerStage = savedMixerStage is num
+        ? savedMixerStage.toInt().clamp(1, 3).toInt()
+        : _clampMixerStage(savedMixerStage);
 
     _applyCustomFoodColumns(profile);
     for (final food in _editableFoods) {
@@ -1492,6 +1548,11 @@ class _NutritionPageState extends State<NutritionPage> {
       'mixerFoodKeys': _effectiveMixerFoodKeys.toList(growable: false),
       'legacyMixerFoodKeys': _mixerFoodKeys.toList(growable: false),
       'customFoodValues': _buildCustomFoodValues(),
+      'mixerSelectedStage': _selectedMixerStage,
+      'mixerBaselineBatchKg': Map<String, double>.from(_mixerBaselineBatchKg),
+      'mixerBaselineDailyTotalKg': Map<int, double>.from(
+        _mixerBaselineDailyTotalKg,
+      ),
     };
 
     for (final food in _editableFoods) {
@@ -1517,6 +1578,9 @@ class _NutritionPageState extends State<NutritionPage> {
       for (var stage = 1; stage <= 3; stage += 1) {
         parameters['${food.key}Mixer${stage}DailyKg'] = _optionalDecimal(
                 _controller('${food.key}Mixer${stage}DailyKg').text) ??
+            0;
+        parameters['${food.key}Mixer${stage}BatchKg'] = _optionalDecimal(
+                _controller('${food.key}Mixer${stage}BatchKg').text) ??
             0;
       }
     }
@@ -1578,6 +1642,12 @@ class _NutritionPageState extends State<NutritionPage> {
   }
 
   void _applyParameters(Map<String, dynamic> parameters) {
+    final selectedStage = parameters['mixerSelectedStage'];
+    if (_selectedMixerStage == null && selectedStage != null) {
+      _selectedMixerStage = selectedStage is num
+          ? selectedStage.toInt().clamp(1, 3)
+          : _clampMixerStage(selectedStage);
+    }
     for (final entry in parameters.entries) {
       if (entry.key == 'mixerFoodKeys' ||
           entry.key == 'legacyMixerFoodKeys' ||
@@ -1604,6 +1674,11 @@ class _NutritionPageState extends State<NutritionPage> {
     }
 
     return null;
+  }
+
+  int? _clampMixerStage(Object? value) {
+    final parsed = int.tryParse(value?.toString() ?? '');
+    return parsed == null ? null : parsed.clamp(1, 3).toInt();
   }
 
   void _setText(TextEditingController controller, Object? value) {

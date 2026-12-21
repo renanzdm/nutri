@@ -420,6 +420,19 @@ class NutritionPdfReport {
     required Map<String, String> foodNames,
   }) {
     final rows = <List<String>>[];
+    final selectedBatch = mixer.selectedBatch;
+    if (selectedBatch != null) {
+      rows.add([
+        'Etapa ${mixer.selectedStage}',
+        'Resumo da matéria seca',
+        _measure(selectedBatch.totalBatchKg, 'kg MO'),
+        _measure(selectedBatch.totalDryMatterKg, 'kg MS'),
+        selectedBatch.totalBatchKg > 0
+            ? _percent(
+                selectedBatch.totalDryMatterKg / selectedBatch.totalBatchKg)
+            : '',
+      ]);
+    }
     for (final stage in [mixer.stage1, mixer.stage2, mixer.stage3]) {
       for (final row in stage.rows) {
         rows.add([

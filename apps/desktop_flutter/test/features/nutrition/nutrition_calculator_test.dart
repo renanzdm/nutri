@@ -171,6 +171,44 @@ void main() {
     expect(snapshot.mixer.stage3.totalDailyKg, greaterThan(0));
   });
 
+  test('calculates the inverse IMO from the selected mixer batch', () {
+    final snapshot = calculator
+        .calculate(
+          _referenceInput(
+            overrides: {
+              'mixerSelectedStage': 3,
+              'mixer3CapacityKg': 1000,
+              'cornSilageMixer3BatchKg': 400,
+              'cornGrainMixer3BatchKg': 600,
+            },
+          ),
+        )
+        .snapshot;
+    final totalImo = snapshot.formulation.originalMatterIntakeKg!;
+    final silage = snapshot.mixer.allocations.firstWhere(
+      (allocation) => allocation.foodKey == 'cornSilage',
+    );
+    final grain = snapshot.mixer.allocations.firstWhere(
+      (allocation) => allocation.foodKey == 'cornGrain',
+    );
+    final batch = snapshot.mixer.selectedBatch!;
+
+    expect(
+      silage.stage3DailyKg,
+      closeTo(
+        totalImo * batch.batchParticipationByFood['cornSilage']!,
+        1e-9,
+      ),
+    );
+    expect(
+      grain.stage3DailyKg,
+      closeTo(
+        totalImo * batch.batchParticipationByFood['cornGrain']!,
+        1e-9,
+      ),
+    );
+  });
+
   test('gets the same formulation values when the flow starts from the mixer',
       () {
     const capacityKg = 1000.0;
@@ -266,8 +304,8 @@ void main() {
     }
   });
 
-  test('keeps each stage IMO independent from its batch inputs', () {
-    final mixer = calculator
+  test('uses selected mixer batch to calculate its inverse IMO', () {
+    final snapshot = calculator
         .calculate(
           _referenceInput(
             overrides: {
@@ -280,21 +318,18 @@ void main() {
             },
           ),
         )
-        .snapshot
-        .mixer;
+        .snapshot;
+    final mixer = snapshot.mixer;
 
     expect(mixer.stage1.totalDailyKg, 2);
+    expect(mixer.stage2.totalDailyKg, greaterThan(0));
     expect(
-      mixer.allocations.fold<double>(
-        0,
-        (sum, allocation) => sum + allocation.stage2DailyKg,
-      ),
-      0,
+      mixer.stage2.totalDailyKg,
+      closeTo(4, 1e-9),
     );
-    expect(mixer.stage2.totalDailyKg, 2);
     expect(
       mixer.stage2.rows.firstWhere((row) => row.key == 'mixer1').batchKg,
-      800,
+      closeTo(2 / mixer.stage2.totalDailyKg * 800, 1e-9),
     );
   });
 
