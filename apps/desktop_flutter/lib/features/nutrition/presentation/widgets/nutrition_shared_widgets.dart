@@ -59,7 +59,7 @@ class _NutritionHeader extends StatelessWidget {
             Text(
               'Formulação para bovinos de corte.',
               style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: AppTheme.foreground.withOpacity(0.72),
+                    color: AppTheme.foreground.withValues(alpha: 0.72),
                   ),
             ),
             const SizedBox(height: 18),
@@ -217,9 +217,7 @@ class _SummaryItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayValue = value == null
-        ? '--'
-        : (value! * multiplier).toStringAsFixed(2).replaceAll('.', ',');
+    final displayValue = value == null ? '--' : (value! * multiplier).toStringAsFixed(2).replaceAll('.', ',');
 
     return SizedBox(
       width: 250,
@@ -260,8 +258,7 @@ class _SummaryItem extends StatelessWidget {
                       _formatValueWithSuffix(displayValue, suffix),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800, fontSize: 28.0),
+                      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 28.0),
                     ),
                   ],
                 ),
@@ -287,8 +284,7 @@ class _FeedbackBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final colorScheme = Theme.of(context).colorScheme;
     final foreground = isError ? colorScheme.error : colorScheme.primary;
-    final background =
-        isError ? colorScheme.errorContainer : colorScheme.primaryContainer;
+    final background = isError ? colorScheme.errorContainer : colorScheme.primaryContainer;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -354,10 +350,7 @@ class _FoodTableState extends State<_FoodTable> {
 
   @override
   Widget build(BuildContext context) {
-    final columns = widget.dataColumns ??
-        widget.columns
-            .map((column) => DataColumn(label: Text(column)))
-            .toList(growable: false);
+    final columns = widget.dataColumns ?? widget.columns.map((column) => DataColumn(label: Text(column))).toList(growable: false);
     final visibleColumnIndices = List<int>.generate(
       columns.length,
       (index) => index,
@@ -397,14 +390,13 @@ class _FoodTableState extends State<_FoodTable> {
                 return DataCell(
                   SizedBox(
                     width: _columnWidth(context, columns[index], index),
-                    child: cell,
-                  ),
-                  onTap: editable
-                      ? () => _editNumberCell(
-                            context,
-                            cell.controller,
+                    child: editable
+                        ? FocusTraversalOrder(
+                            order: NumericFocusOrder(entry.key.toDouble()),
+                            child: cell,
                           )
-                      : null,
+                        : cell,
+                  ),
                 );
               },
             ).toList(growable: false),
@@ -449,14 +441,17 @@ class _FoodTableState extends State<_FoodTable> {
                     thumbVisibility: true,
                     child: SingleChildScrollView(
                       controller: _verticalController,
-                      child: DataTable(
-                        headingRowHeight: 0,
-                        dataRowMinHeight: 52,
-                        dataRowMaxHeight: 64,
-                        horizontalMargin: 14,
-                        columnSpacing: 18,
-                        columns: bodyColumns,
-                        rows: rows,
+                      child: FocusTraversalGroup(
+                        policy: OrderedTraversalPolicy(),
+                        child: DataTable(
+                          headingRowHeight: 0,
+                          dataRowMinHeight: 52,
+                          dataRowMaxHeight: 64,
+                          horizontalMargin: 14,
+                          columnSpacing: 18,
+                          columns: bodyColumns,
+                          rows: rows,
+                        ),
                       ),
                     ),
                   ),
@@ -472,8 +467,7 @@ class _FoodTableState extends State<_FoodTable> {
   double _columnWidth(BuildContext context, DataColumn column, int index) {
     final baseWidth = index == 0 ? 220.0 : (index == 1 ? 150.0 : 112.0);
     final headerWidth = _measureHeader(context, column.label);
-    return (baseWidth < headerWidth + 28 ? headerWidth + 28 : baseWidth)
-        .clamp(100.0, index == 0 ? 260.0 : 220.0);
+    return (baseWidth < headerWidth + 28 ? headerWidth + 28 : baseWidth).clamp(100.0, index == 0 ? 260.0 : 220.0);
   }
 
   Widget _headerLabel(Widget label) {
@@ -517,42 +511,6 @@ class _FoodTableState extends State<_FoodTable> {
     }
     return 0;
   }
-
-  Future<void> _editNumberCell(
-    BuildContext context,
-    TextEditingController controller,
-  ) async {
-    final draftController = TextEditingController(text: controller.text);
-    final result = await showDialog<String>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Editar participação'),
-        content: TextField(
-          controller: draftController,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Participação MS (%)',
-          ),
-          onSubmitted: (value) => Navigator.of(context).pop(value),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(draftController.text),
-            child: const Text('Aplicar'),
-          ),
-        ],
-      ),
-    );
-    draftController.dispose();
-    if (result != null) {
-      controller.text = result;
-    }
-  }
 }
 
 class _MetricCard extends StatelessWidget {
@@ -570,9 +528,7 @@ class _MetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayValue = value == null
-        ? '--'
-        : (value! * multiplier).toStringAsFixed(2).replaceAll('.', ',');
+    final displayValue = value == null ? '--' : (value! * multiplier).toStringAsFixed(2).replaceAll('.', ',');
 
     return SizedBox(
       width: 220,
@@ -729,9 +685,7 @@ class _ReadOnlyValueCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final displayValue = value == null
-        ? '--'
-        : (value! * multiplier).toStringAsFixed(3).replaceAll('.', ',');
+    final displayValue = value == null ? '--' : (value! * multiplier).toStringAsFixed(3).replaceAll('.', ',');
     final text = _formatValueWithSuffix(displayValue, suffix);
 
     return SizedBox(
