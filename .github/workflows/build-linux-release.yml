@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event_name == 'release' && github.event.release.tag_name || github.ref_name }}
+      RELEASE_REPOSITORY: ${{ secrets.RELEASE_REPOSITORY }}
+      SOURCE_REPOSITORY: ${{ github.repository }}
 
     steps:
       - name: Baixar codigo
@@ -47,7 +49,7 @@ jobs:
         working-directory: apps/desktop_flutter
         env:
           VERSION: ${{ env.RELEASE_TAG }}
-          UPDATE_MANIFEST_URL: https://github.com/${{ github.repository }}/releases/latest/download/latest.json
+          UPDATE_MANIFEST_URL: https://github.com/${{ secrets.RELEASE_REPOSITORY }}/releases/latest/download/latest.json
         run: |
           VERSION_NUMBER="${VERSION#v}"
           flutter pub get
@@ -130,14 +132,19 @@ jobs:
 
       - name: Publicar pacote Linux na Release
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
           VERSION: ${{ env.RELEASE_TAG }}
+          RELEASE_REPOSITORY: ${{ secrets.RELEASE_REPOSITORY }}
         working-directory: apps/desktop_flutter
         run: |
           VERSION_NUMBER="${VERSION#v}"
+          if [ -z "${GH_TOKEN}" ] || [ -z "${RELEASE_REPOSITORY}" ]; then
+            echo "Configure os Secrets RELEASE_TOKEN e RELEASE_REPOSITORY."
+            exit 1
+          fi
           DEB_ASSET="nutribovinos_${VERSION_NUMBER}_amd64.deb"
           SHA256="$(sha256sum "$DEB_ASSET" | cut -d ' ' -f 1)"
-          REPOSITORY="${GITHUB_REPOSITORY}"
+          REPOSITORY="${RELEASE_REPOSITORY}"
           URL="https://github.com/${REPOSITORY}/releases/download/${VERSION}/${DEB_ASSET}"
 
           if ! gh release view "$VERSION" --repo "$REPOSITORY" >/dev/null 2>&1; then
@@ -166,4 +173,16 @@ jobs:
           fi
 
           gh release upload "$VERSION" "nutribovinos-${VERSION_NUMBER}-x86_64.AppImage" "$DEB_ASSET" latest.json --repo "$REPOSITORY" --clobber
+
+          # Publica o manifesto também no repositório antigo durante a migração.
+          # Usuários da versão anterior encontrarão esta atualização no endereço
+          # antigo, mas o pacote instalado já consultará o novo repositório.
+          if [ "$SOURCE_REPOSITORY" != "$REPOSITORY" ]; then
+            if ! gh release view "$VERSION" --repo "$SOURCE_REPOSITORY" >/dev/null 2>&1; then
+              gh release create "$VERSION" --repo "$SOURCE_REPOSITORY" \
+                --title "Boi 888 $VERSION" --notes "Atualizacao para o novo servidor de releases" --latest
+            fi
+            gh release upload "$VERSION" latest.json --repo "$SOURCE_REPOSITORY" --clobber
+          fi
+
           jq -e --arg url "$URL" '.linux.format == "deb" and .linux.url == $url and (.linux.sha256 | test("^[a-f0-9]{64}$"))' latest.json >/dev/null

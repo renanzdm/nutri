@@ -20,6 +20,8 @@ class BuildManagerPage extends StatefulWidget {
 
 class _BuildManagerPageState extends State<BuildManagerPage> {
   static const _repositoryUrl = 'https://github.com/renanzdm/nutri';
+  static const _releaseRepositoryUrl =
+      'https://github.com/renanzdm/nutri-releases';
 
   final _branchController = TextEditingController(text: 'main');
   final _projectPathController =
@@ -88,6 +90,7 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
       final result = await service.build(
         WindowsBuildRequest(
           repositoryUrl: _repositoryUrl,
+          releaseRepositoryUrl: _releaseRepositoryUrl,
           branch: _branchController.text,
           flutterProjectPath: _projectPathController.text,
           versionName: _versionController.text,
@@ -106,6 +109,7 @@ class _BuildManagerPageState extends State<BuildManagerPage> {
         await GitHubReleaseService(onLog: _appendLog).publishWindows(
           request: WindowsBuildRequest(
             repositoryUrl: _repositoryUrl,
+            releaseRepositoryUrl: _releaseRepositoryUrl,
             branch: _branchController.text,
             flutterProjectPath: _projectPathController.text,
             versionName: _versionController.text,

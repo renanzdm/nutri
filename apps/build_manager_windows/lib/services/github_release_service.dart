@@ -12,7 +12,8 @@ class GitHubReleaseService {
     required WindowsBuildRequest request,
     required WindowsBuildResult build,
   }) async {
-    final repository = _repositorySlug(request.repositoryUrl);
+    final sourceRepository = _repositorySlug(request.repositoryUrl);
+    final repository = _repositorySlug(request.releaseRepositoryUrl);
     final tag = 'v${request.versionName.trim()}';
     final assetName = File(build.artifactPath).uri.pathSegments.last;
     final sha256 = await _sha256(build.artifactPath);
@@ -54,6 +55,38 @@ class GitHubReleaseService {
         build.artifactPath,
         manifestFile.path,
       ]);
+      if (sourceRepository != repository) {
+        final sourceReleaseExists = await _runGh([
+          'release',
+          'view',
+          tag,
+          '--repo',
+          sourceRepository,
+        ], throwOnError: false);
+        if (!sourceReleaseExists) {
+          await _runGh([
+            'release',
+            'create',
+            tag,
+            '--repo',
+            sourceRepository,
+            '--title',
+            'Boi 888 $tag',
+            '--notes',
+            'Atualizacao para o novo servidor de releases',
+            '--latest',
+          ]);
+        }
+        await _runGh([
+          'release',
+          'upload',
+          tag,
+          manifestFile.path,
+          '--repo',
+          sourceRepository,
+          '--clobber',
+        ]);
+      }
       _log(
           'Release publicada: https://github.com/$repository/releases/tag/$tag');
     } finally {
@@ -98,17 +131,21 @@ class GitHubReleaseService {
     return hash;
   }
 
-  Future<void> _runGh(List<String> arguments) async {
+  Future<bool> _runGh(
+    List<String> arguments, {
+    bool throwOnError = true,
+  }) async {
     final executable = await _findGhExecutable();
     _log('> $executable ${arguments.join(' ')}');
     final result = await Process.run(executable, arguments);
     if (result.stdout.toString().trim().isNotEmpty) {
       _log(result.stdout.toString().trim());
     }
-    if (result.exitCode != 0) {
+    if (result.exitCode != 0 && throwOnError) {
       throw ProcessException(
           'gh', arguments, result.stderr.toString(), result.exitCode);
     }
+    return result.exitCode == 0;
   }
 
   Future<String> _findGhExecutable() async {

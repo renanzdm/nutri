@@ -60,7 +60,7 @@ class WindowsBuildService {
         '--build-number=$buildNumber',
         '--dart-define=APP_ENV=production',
         '--dart-define=APP_VERSION=$versionName',
-        '--dart-define=UPDATE_MANIFEST_URL=${_updateManifestUrl(request.repositoryUrl)}',
+        '--dart-define=UPDATE_MANIFEST_URL=${_updateManifestUrl(request.releaseRepositoryUrl)}',
         '--dart-define=LICENSE_PUBLIC_KEY=${request.publicKeyBase64}',
       ],
       workingDirectory: projectDirectory,
@@ -90,6 +90,14 @@ class WindowsBuildService {
         uri.host.toLowerCase() != 'github.com') {
       throw const FormatException(
         'Informe um link HTTPS valido de repositorio do GitHub.',
+      );
+    }
+    final releaseUri = Uri.tryParse(request.releaseRepositoryUrl.trim());
+    if (releaseUri == null ||
+        releaseUri.scheme != 'https' ||
+        releaseUri.host.toLowerCase() != 'github.com') {
+      throw const FormatException(
+        'Informe um link HTTPS valido do repositorio publico de Releases.',
       );
     }
     if (request.branch.trim().isEmpty ||

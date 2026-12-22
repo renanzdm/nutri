@@ -1,6 +1,7 @@
 class WindowsBuildRequest {
   const WindowsBuildRequest({
     required this.repositoryUrl,
+    required this.releaseRepositoryUrl,
     required this.branch,
     required this.flutterProjectPath,
     required this.versionName,
@@ -10,6 +11,7 @@ class WindowsBuildRequest {
   });
 
   final String repositoryUrl;
+  final String releaseRepositoryUrl;
   final String branch;
   final String flutterProjectPath;
   final String versionName;

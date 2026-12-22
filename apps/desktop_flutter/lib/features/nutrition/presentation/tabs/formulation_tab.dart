@@ -4,25 +4,18 @@ extension _FormulationTabBuilder on _NutritionPageState {
   Widget _buildFormulationTab() {
     final formulation = _result?.snapshot.formulation;
     final formulationRows = {
-      for (final row in formulation?.foodRows ?? const <FormulationFoodRow>[])
-        row.foodKey: row,
+      for (final row in formulation?.foodRows ?? const <FormulationFoodRow>[]) row.foodKey: row,
     };
-    final selectedFoods = _editableFoods
-        .where((food) => _formulationFoodKeys.contains(food.key))
-        .toList(growable: false);
+    final selectedFoods = _editableFoods.where((food) => _formulationFoodKeys.contains(food.key)).toList(growable: false);
     final foodsWithoutParticipation = selectedFoods
         .where(
-          (food) =>
-              (_optionalPercent(_controller('${food.key}DietDryMatter').text) ??
-                  0) <=
-              0,
+          (food) => (_optionalPercent(_controller('${food.key}DietDryMatter').text) ?? 0) <= 0,
         )
         .toList(growable: false);
 
     return _SectionCard(
       title: 'Formulação',
-      subtitle:
-          'Defina a participação dos alimentos e acompanhe consumo, matéria original e custo por linha.',
+      subtitle: 'Defina a participação dos alimentos e acompanhe consumo, matéria original e custo por linha.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -150,15 +143,10 @@ extension _FormulationTabBuilder on _NutritionPageState {
   ) {
     double sum(double Function(FormulationFoodRow row) value) => foods.fold(
           0,
-          (total, food) =>
-              total +
-              (formulationRows[food.key] == null
-                  ? 0
-                  : value(formulationRows[food.key]!)),
+          (total, food) => total + (formulationRows[food.key] == null ? 0 : value(formulationRows[food.key]!)),
         );
 
-    double sumNullable(double? Function(FormulationFoodRow row) value) =>
-        foods.fold(0, (total, food) {
+    double sumNullable(double? Function(FormulationFoodRow row) value) => foods.fold(0, (total, food) {
           final row = formulationRows[food.key];
           return total + (row == null ? 0 : value(row) ?? 0);
         });
@@ -171,20 +159,13 @@ extension _FormulationTabBuilder on _NutritionPageState {
       const SizedBox.shrink(),
       const Text('--'),
       const Text('--'),
-      _ReadOnlyValueCell(
-          value: sum((row) => row.dietDryMatterPct),
-          suffix: '%',
-          multiplier: 100),
+      _ReadOnlyValueCell(value: sum((row) => row.dietDryMatterPct), suffix: '%', multiplier: 100),
       const SizedBox.shrink(),
       const SizedBox.shrink(),
-      _ReadOnlyValueCell(
-          value: sum((row) => row.dryMatterIntakeKgPerDay), suffix: 'kg'),
-      _ReadOnlyValueCell(
-          value: sumNullable((row) => row.originalMatterIntakeKgPerDay),
-          suffix: 'kg'),
+      _ReadOnlyValueCell(value: sum((row) => row.dryMatterIntakeKgPerDay), suffix: 'kg'),
+      _ReadOnlyValueCell(value: sumNullable((row) => row.originalMatterIntakeKgPerDay), suffix: 'kg'),
       const SizedBox.shrink(),
-      _ReadOnlyValueCell(
-          value: sumNullable((row) => row.costPerDay), suffix: 'R\$'),
+      _ReadOnlyValueCell(value: sumNullable((row) => row.costPerDay), suffix: 'R\$'),
       const SizedBox.shrink(),
     ];
   }
@@ -204,8 +185,7 @@ extension _FormulationTabBuilder on _NutritionPageState {
         Text(_differenceLabel(difference)),
         const SizedBox.shrink(),
         const SizedBox.shrink(),
-        _ReadOnlyValueCell(
-            value: difference.abs(), suffix: '%', multiplier: 100),
+        _ReadOnlyValueCell(value: difference.abs(), suffix: '%', multiplier: 100),
         const SizedBox.shrink(),
         const SizedBox.shrink(),
         const SizedBox.shrink(),
@@ -216,9 +196,7 @@ extension _FormulationTabBuilder on _NutritionPageState {
       ];
 
   Future<void> _showAddFoodsDialog() async {
-    final availableFoods = _editableFoods
-        .where((food) => !_formulationFoodKeys.contains(food.key))
-        .toList(growable: false);
+    final availableFoods = _editableFoods.where((food) => !_formulationFoodKeys.contains(food.key)).toList(growable: false);
     final selectedKeys = <String>{};
     var query = '';
 
@@ -228,9 +206,7 @@ extension _FormulationTabBuilder on _NutritionPageState {
         builder: (context, setDialogState) {
           final filteredFoods = availableFoods.where((food) {
             final normalizedQuery = query.trim().toLowerCase();
-            return normalizedQuery.isEmpty ||
-                food.name.toLowerCase().contains(normalizedQuery) ||
-                food.category.toLowerCase().contains(normalizedQuery);
+            return normalizedQuery.isEmpty || food.name.toLowerCase().contains(normalizedQuery) || food.category.toLowerCase().contains(normalizedQuery);
           }).toList(growable: false);
 
           return Dialog(
@@ -266,23 +242,19 @@ extension _FormulationTabBuilder on _NutritionPageState {
                       child: filteredFoods.isEmpty
                           ? Center(
                               child: Text(
-                                availableFoods.isEmpty
-                                    ? 'Todos os alimentos já foram adicionados.'
-                                    : 'Nenhum alimento encontrado.',
+                                availableFoods.isEmpty ? 'Todos os alimentos já foram adicionados.' : 'Nenhum alimento encontrado.',
                               ),
                             )
                           : ListView.separated(
                               itemCount: filteredFoods.length,
-                              separatorBuilder: (_, __) =>
-                                  const Divider(height: 1),
+                              separatorBuilder: (_, __) => const Divider(height: 1),
                               itemBuilder: (context, index) {
                                 final food = filteredFoods[index];
                                 return CheckboxListTile(
                                   value: selectedKeys.contains(food.key),
                                   title: Text(food.name),
                                   subtitle: Text(food.category),
-                                  controlAffinity:
-                                      ListTileControlAffinity.leading,
+                                  controlAffinity: ListTileControlAffinity.leading,
                                   onChanged: (selected) {
                                     setDialogState(() {
                                       if (selected ?? false) {
@@ -403,9 +375,7 @@ class _DietParticipationSummary extends StatelessWidget {
             color: AppTheme.gold,
           ),
           _ParticipationCard(
-            icon: complete
-                ? Icons.check_circle_outline
-                : Icons.warning_amber_outlined,
+            icon: complete ? Icons.check_circle_outline : Icons.warning_amber_outlined,
             label: 'Diferença da dieta',
             value: difference == null ? '--' : _formatPercent(difference.abs()),
             helper: statusLabel,
@@ -418,9 +388,7 @@ class _DietParticipationSummary extends StatelessWidget {
           runSpacing: 12,
           children: cards
               .map((card) => SizedBox(
-                    width: compact
-                        ? constraints.maxWidth
-                        : (constraints.maxWidth - 12) / 2,
+                    width: compact ? constraints.maxWidth : (constraints.maxWidth - 12) / 2,
                     child: card,
                   ))
               .toList(growable: false),
@@ -429,8 +397,7 @@ class _DietParticipationSummary extends StatelessWidget {
     );
   }
 
-  static String _formatPercent(double value) =>
-      '${(value * 100).toStringAsFixed(1).replaceAll('.', ',')}%';
+  static String _formatPercent(double value) => '${(value * 100).toStringAsFixed(1).replaceAll('.', ',')}%';
 }
 
 class _ParticipationCard extends StatelessWidget {
@@ -453,8 +420,8 @@ class _ParticipationCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.08),
-        border: Border.all(color: color.withOpacity(0.35), width: 1.2),
+        color: color.withValues(alpha: 0.08),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 1.2),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -463,7 +430,7 @@ class _ParticipationCard extends StatelessWidget {
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: color.withOpacity(0.15),
+              color: color.withValues(alpha: 0.15),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(icon, color: color, size: 25),
@@ -473,8 +440,7 @@ class _ParticipationCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(label,
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text(
                   value,
@@ -484,9 +450,7 @@ class _ParticipationCard extends StatelessWidget {
                     fontWeight: FontWeight.w900,
                   ),
                 ),
-                Text(helper,
-                    style:
-                        TextStyle(color: color, fontWeight: FontWeight.w700)),
+                Text(helper, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -538,10 +502,7 @@ class _FormulationResultsPanel extends StatelessWidget {
           unit: reference.unit,
           multiplier: reference.multiplier,
         ),
-        if (status == null)
-          const SizedBox.shrink()
-        else
-          _StatusCell(status: status),
+        if (status == null) const SizedBox.shrink() else _StatusCell(status: status),
       ];
     }).toList(growable: false);
 
@@ -562,8 +523,7 @@ class _FormulationResultsPanel extends StatelessWidget {
 
     return _SectionCard(
       title: 'Resultados nutricionais',
-      subtitle:
-          'Compare o nível da dieta com as referências de final e adaptação para enxergar desequilíbrios rapidamente.',
+      subtitle: 'Compare o nível da dieta com as referências de final e adaptação para enxergar desequilíbrios rapidamente.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -583,8 +543,7 @@ class _FormulationResultsPanel extends StatelessWidget {
     );
   }
 
-  double? _currentValue(
-      FormulationSnapshot formulation, _NutritionReference reference) {
+  double? _currentValue(FormulationSnapshot formulation, _NutritionReference reference) {
     if (reference.valueKey == 'dryMatterIntakeKgPerDay') {
       return formulation['targetDryMatterIntakeKg'];
     }
@@ -635,9 +594,7 @@ class _ReferenceValueCell extends StatelessWidget {
     return SizedBox(
       width: 150,
       child: Text(
-        target == null
-            ? '--'
-            : target!.format(unit: unit, multiplier: multiplier),
+        target == null ? '--' : target!.format(unit: unit, multiplier: multiplier),
         style: const TextStyle(
           fontSize: 13,
           color: AppTheme.foreground,
@@ -776,8 +733,7 @@ class _NutritionTarget {
   }
 
   String format({required String unit, required double multiplier}) {
-    String fmt(double value) =>
-        (value * multiplier).toStringAsFixed(2).replaceAll('.', ',');
+    String fmt(double value) => (value * multiplier).toStringAsFixed(2).replaceAll('.', ',');
 
     if (exact != null) {
       return '${fmt(exact!)} $unit';
@@ -872,6 +828,7 @@ const _nutritionReferences = [
     label: 'FDN',
     valueKey: 'fiberPct',
     unit: '%',
+    showStatus: false,
     multiplier: 100,
   ),
   _NutritionReference(
@@ -889,7 +846,7 @@ const _nutritionReferences = [
     multiplier: 100,
     finalTarget: _NutritionTarget(max: 0.06),
     adaptationTarget: _NutritionTarget(max: 0.05),
-    showStatus: false,
+    showStatus: true,
   ),
   _NutritionReference(
     label: 'Cálcio (Ca)',

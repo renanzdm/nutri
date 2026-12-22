@@ -380,9 +380,11 @@ class _MixerStageTable extends StatelessWidget {
         );
     final batchTotal = stage?.batchTotalKg ?? 0;
 
-    return SizedBox(
-      width: _tableWidth,
-      child: Column(
+    return FocusTraversalGroup(
+      policy: OrderedTraversalPolicy(),
+      child: SizedBox(
+        width: _tableWidth,
+        child: Column(
         children: [
           _MixerTitleRow(title: title, width: _tableWidth),
           _MixerGridHeaderRow(
@@ -399,7 +401,10 @@ class _MixerStageTable extends StatelessWidget {
               _MixerHeaderCellData(
                 label: 'Batelada calculada (kg)',
                 width: _batchWidth,
-                child: _MixerCapacityField(controller: capacityController),
+                child: FocusTraversalOrder(
+                  order: const NumericFocusOrder(0),
+                  child: _MixerCapacityField(controller: capacityController),
+                ),
               ),
               const _MixerHeaderCellData(label: '%', width: _shareWidth),
             ],
@@ -454,6 +459,7 @@ class _MixerStageTable extends StatelessWidget {
             ],
           ),
         ],
+        ),
       ),
     );
   }
@@ -479,10 +485,13 @@ class _MixerStageTable extends StatelessWidget {
         _MixerCellData(text: food.name, width: _foodWidth),
         _MixerCellData(
           width: _dailyWidth,
-          child: _MixerEditableNumberField(
-            controller: dailyController,
-            fallbackValue: dailyKg,
-            decimals: 3,
+          child: FocusTraversalOrder(
+            order: NumericFocusOrder(index + 1.0),
+            child: _MixerEditableNumberField(
+              controller: dailyController,
+              fallbackValue: dailyKg,
+              decimals: 3,
+            ),
           ),
         ),
         _MixerCellData(

@@ -41,11 +41,16 @@ o manifesto `latest.json` na Release.
 O aplicativo publicado consulta automaticamente:
 
 ```text
-https://github.com/renanzdm/nutri/releases/latest/download/latest.json
+https://github.com/renanzdm/nutri-releases/releases/latest/download/latest.json
 ```
 
-O nome do repositorio esta configurado atualmente como `renanzdm/nutri` em
-`BuildManagerPage`. Altere essa constante se o repositorio for transferido.
+O código-fonte é baixado de `renanzdm/nutri`, enquanto os instaladores são
+publicados em `renanzdm/nutri-releases`. Essas URLs ficam configuradas em
+`BuildManagerPage`. Se o repositório for transferido, altere as duas constantes.
+
+Durante a migração, o gerenciador publica apenas o `latest.json` no repositório
+antigo. Assim, versões antigas encontram a atualização e passam a usar o novo
+repositório público.
 
 ## Publicar o pacote Linux
 
